@@ -22,8 +22,37 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   late final KatalogApi _api = widget.api ?? KatalogApi();
   late final ChatApi _chatApi = widget.chatApi ?? ChatApi();
   late Future<Item> _future = _api.fetchItem(widget.item.id);
+  bool _isRequesting = false;
+  bool _requestSent = false;
 
   void _retry() => setState(() => _future = _api.fetchItem(widget.item.id));
+
+  Future<void> _requestItem() async {
+    setState(() => _isRequesting = true);
+    try {
+      await _api.requestItem(widget.item.id);
+      if (!mounted) return;
+
+      setState(() {
+        _isRequesting = false;
+        _requestSent = true;
+        _future = _api.fetchItem(widget.item.id);
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Pengajuan terkirim. Cek statusnya di Riwayat transaksi.'),
+          ),
+        );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _isRequesting = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
 
   Future<void> _openChat(Item item) async {
     try {
@@ -68,7 +97,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          return _ItemDetail(item: snapshot.data!, onChat: () => _openChat(snapshot.data!));
+          return _ItemDetail(
+            item: snapshot.data!,
+            onChat: () => _openChat(snapshot.data!),
+            onRequest: _requestItem,
+            isRequesting: _isRequesting,
+            requestSent: _requestSent,
+          );
         },
       ),
     );
@@ -76,17 +111,19 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 }
 
 class _ItemDetail extends StatelessWidget {
-  const _ItemDetail({required this.item, required this.onChat});
+  const _ItemDetail({
+    required this.item,
+    required this.onChat,
+    required this.onRequest,
+    required this.isRequesting,
+    required this.requestSent,
+  });
 
   final Item item;
   final VoidCallback onChat;
-
-  // Requests and chat belong to other modules; keep the buttons visible like the design.
-  void _comingSoon(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  final VoidCallback onRequest;
+  final bool isRequesting;
+  final bool requestSent;
 
   @override
   Widget build(BuildContext context) {
@@ -145,9 +182,9 @@ class _ItemDetail extends StatelessWidget {
         const SizedBox(height: 14),
         const Text('Utamakan titik temu publik di kampus dan konfirmasi kondisi barang melalui chat.', style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.inkSoft)),
         const SizedBox(height: 16),
-        if (canRequest) ...[
+        if (canRequest || requestSent) ...[
           FilledButton(
-            onPressed: () => _comingSoon(context, 'Pengajuan segera hadir.'),
+            onPressed: isRequesting || requestSent ? null : onRequest,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.yellow,
               foregroundColor: AppColors.ink,
@@ -156,7 +193,22 @@ class _ItemDetail extends StatelessWidget {
               textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
             ),
-            child: Align(alignment: Alignment.centerLeft, child: Text(item.isFree ? 'Ajukan adopsi' : 'Ajukan pembelian')),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: isRequesting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      requestSent
+                          ? 'Pengajuan terkirim'
+                          : item.isFree
+                              ? 'Ajukan adopsi'
+                              : 'Ajukan pembelian',
+                    ),
+            ),
           ),
           const SizedBox(height: 12),
         ],

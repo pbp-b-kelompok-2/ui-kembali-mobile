@@ -8,8 +8,10 @@ import '../models/item.dart';
 import '../models/transaction.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.needsLogin = false});
+  const ApiException(this.message, {this.statusCode, this.needsLogin = false});
+
   final String message;
+  final int? statusCode;
 
   /// The server answered 401/403: the user has to log in first.
   final bool needsLogin;
@@ -61,21 +63,32 @@ class KatalogApi {
     return Item.fromJson(json);
   }
 
+  /// `POST /api/v1/items/<id>/ajukan/` to request an adoption or purchase.
+  Future<void> requestItem(String id) async {
+    try {
+      final response = await _client.post(
+        _uri('/api/v1/items/$id/ajukan/'),
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      );
+      _ensureSuccess(response);
+    } on ApiException {
+      rethrow;
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
   Future<Map<String, dynamic>> _get(Uri uri) async {
     try {
       final response = await _client.get(
         uri,
-        headers: {'Accept': 'application/json'},
+        headers: const {'Accept': 'application/json'},
       );
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        throw const ApiException('Masuk dulu untuk melanjutkan.', needsLogin: true);
-      }
-      if (response.statusCode == 404) {
-        throw const ApiException('Barang tidak ditemukan.');
-      }
-      if (response.statusCode != 200) {
-        throw ApiException('Server membalas HTTP ${response.statusCode}.');
-      }
+      _ensureSuccess(response);
       return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     } on ApiException {
       rethrow;
@@ -84,5 +97,38 @@ class KatalogApi {
     } catch (_) {
       throw const ApiException('Tidak bisa terhubung ke server.');
     }
+  }
+
+  /// Throws [ApiException] when the server response is not successful.
+  void _ensureSuccess(http.Response response) {
+    final statusCode = response.statusCode;
+    if (statusCode >= 200 && statusCode < 300) return;
+
+    if (statusCode == 401 || statusCode == 403) {
+      throw ApiException(
+        'Masuk dulu untuk melanjutkan.',
+        statusCode: statusCode,
+        needsLogin: true,
+      );
+    }
+    if (statusCode == 404) {
+      throw ApiException('Barang tidak ditemukan.', statusCode: statusCode);
+    }
+
+    final message = _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
+    throw ApiException(message, statusCode: statusCode);
+  }
+
+  String? _serverMessage(http.Response response) {
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) {
+        final detail = decoded['detail'] ?? decoded['message'];
+        if (detail is String && detail.isNotEmpty) return detail;
+      }
+    } on FormatException {
+      // Use the HTTP status when the server does not return JSON.
+    }
+    return null;
   }
 }
