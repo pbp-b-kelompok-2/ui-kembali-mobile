@@ -303,120 +303,138 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final category = categoryLabels[draft.category] ?? 'Semua';
+    final condition = conditionLabels[draft.condition] ?? 'Semua';
+    final sort = sortLabels[draft.sort] ?? 'Terbaru';
+    final location = locationController.text.trim().isEmpty
+        ? 'Semua lokasi'
+        : locationController.text.trim();
+    final minPrice = minPriceController.text.trim();
+    final maxPrice = maxPriceController.text.trim();
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.subtle, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Filter pencarian',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Dropdown(
-                  label: 'Kategori',
-                  value: draft.category,
-                  options: categoryLabels,
-                  onChanged: (v) => onChanged(draft.copyWith(category: v)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: locationController,
-                  decoration: _fieldDecoration('Lokasi', hint: 'Semua'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Dropdown(
-                  label: 'Kondisi',
-                  value: draft.condition,
-                  options: conditionLabels,
-                  onChanged: (v) => onChanged(draft.copyWith(condition: v)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Dropdown(
-                  label: 'Urutkan',
-                  value: draft.sort,
-                  options: sortLabels,
-                  onChanged: (v) => onChanged(draft.copyWith(sort: v)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Form(
-            key: priceFormKey,
-            child: Row(
+          // Keep the filter summary compact; expand it to edit the fields.
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            maintainState: true,
+            title: const Text(
+              'Filter pencarian',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: minPriceController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Harga minimum',
-                      prefixText: 'Rp ',
-                      hintText: 'Tanpa batas',
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    validator: (value) {
-                      final text = value?.trim() ?? '';
-                      if (text.isEmpty) return null;
-                      final price = int.tryParse(text);
-                      if (price == null) return 'Masukkan angka';
-                      if (price < 0) return 'Harga tidak boleh negatif';
-                      return null;
-                    },
+                Text('Kategori: $category  ·  Lokasi: $location'),
+                Text('Kondisi: $condition  ·  Urutkan: $sort'),
+                if (minPrice.isNotEmpty || maxPrice.isNotEmpty)
+                  Text(
+                    'Harga: ${minPrice.isEmpty ? 'bebas' : 'Rp$minPrice'}'
+                    ' – ${maxPrice.isEmpty ? 'bebas' : 'Rp$maxPrice'}',
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: maxPriceController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Harga maksimum',
-                      prefixText: 'Rp ',
-                      hintText: 'Tanpa batas',
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    validator: (value) {
-                      final text = value?.trim() ?? '';
-                      if (text.isEmpty) return null;
-                      final price = int.tryParse(text);
-                      if (price == null) return 'Masukkan angka';
-                      if (price < 0) return 'Harga tidak boleh negatif';
-                      return null;
-                    },
-                  ),
-                ),
               ],
             ),
+            children: [
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _Dropdown(
+                      label: 'Kategori',
+                      value: draft.category,
+                      options: categoryLabels,
+                      onChanged: (v) => onChanged(draft.copyWith(category: v)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: locationController,
+                      onChanged: (_) => onChanged(draft),
+                      decoration: _fieldDecoration('Lokasi', hint: 'Semua'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _Dropdown(
+                      label: 'Kondisi',
+                      value: draft.condition,
+                      options: conditionLabels,
+                      onChanged: (v) => onChanged(draft.copyWith(condition: v)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Dropdown(
+                      label: 'Urutkan',
+                      value: draft.sort,
+                      options: sortLabels,
+                      onChanged: (v) => onChanged(draft.copyWith(sort: v)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Form(
+                key: priceFormKey,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: minPriceController,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => onChanged(draft),
+                        decoration: InputDecoration(
+                          labelText: 'Harga minimum',
+                          prefixText: 'Rp ',
+                          hintText: 'Tanpa batas',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        validator: _validatePrice,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: maxPriceController,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => onChanged(draft),
+                        decoration: InputDecoration(
+                          labelText: 'Harga maksimum',
+                          prefixText: 'Rp ',
+                          hintText: 'Tanpa batas',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        validator: _validatePrice,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -437,6 +455,16 @@ class _FilterPanel extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String? _validatePrice(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+
+    final price = int.tryParse(text);
+    if (price == null) return 'Masukkan angka';
+    if (price < 0) return 'Harga tidak boleh negatif';
+    return null;
   }
 }
 
