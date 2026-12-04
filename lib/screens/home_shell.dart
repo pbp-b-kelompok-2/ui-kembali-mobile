@@ -34,6 +34,8 @@ class _HomeShellState extends State<HomeShell> {
         condition: filter.condition,
         location: filter.location,
         sort: filter.sort,
+        minPrice: filter.minPrice,
+        maxPrice: filter.maxPrice,
       ).explore();
       _index = _jelajahi;
     });

@@ -10,6 +10,8 @@ class CatalogFilter {
     this.condition = '',
     this.location = '',
     this.sort = '',
+    this.minPrice = '',
+    this.maxPrice = '',
     this.id = 0,
   });
 
@@ -19,6 +21,8 @@ class CatalogFilter {
   final String condition; // SEPERTI_BARU, BAIK, CUKUP_BAIK, LAYAK_PAKAI
   final String location;
   final String sort; // newest, oldest, price_asc, price_desc, name
+  final String minPrice;
+  final String maxPrice;
   final int id;
 
   CatalogFilter copyWith({
@@ -28,6 +32,8 @@ class CatalogFilter {
     String? condition,
     String? location,
     String? sort,
+    String? minPrice,
+    String? maxPrice,
   }) {
     return CatalogFilter(
       query: query ?? this.query,
@@ -36,6 +42,8 @@ class CatalogFilter {
       condition: condition ?? this.condition,
       location: location ?? this.location,
       sort: sort ?? this.sort,
+      minPrice: minPrice ?? this.minPrice,
+      maxPrice: maxPrice ?? this.maxPrice,
       id: id,
     );
   }
@@ -48,6 +56,8 @@ class CatalogFilter {
         condition: condition,
         location: location,
         sort: sort,
+        minPrice: minPrice,
+        maxPrice: maxPrice,
         id: id + 1,
       );
 }

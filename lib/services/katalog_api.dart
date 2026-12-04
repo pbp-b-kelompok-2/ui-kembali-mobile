@@ -43,6 +43,8 @@ class KatalogApi {
       if (filter.type.isNotEmpty) 'type': filter.type,
       if (filter.condition.isNotEmpty) 'condition': filter.condition,
       if (filter.location.isNotEmpty) 'location': filter.location,
+      if (filter.minPrice.isNotEmpty) 'min_price': filter.minPrice,
+      if (filter.maxPrice.isNotEmpty) 'max_price': filter.maxPrice,
       if (filter.sort.isNotEmpty) 'sort': filter.sort,
       'page': '$page',
     };
