@@ -5,16 +5,23 @@ import '../models/item.dart';
 import '../services/katalog_api.dart';
 import '../theme.dart';
 import '../widgets/item_card.dart';
+import 'katalog/create_item_page.dart';
 import 'katalog/item_detail_page.dart';
 
 const _featuredCount = 5;
 
 /// "Beranda": greeting, search, hero, category shortcuts, and featured items.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.onExplore, this.api});
+  const HomePage({
+    super.key,
+    required this.onExplore,
+    required this.onItemCreated,
+    this.api,
+  });
 
   /// Switches to the Jelajahi tab with the given filter applied.
   final ValueChanged<CatalogFilter> onExplore;
+  final VoidCallback onItemCreated;
   final KatalogApi? api;
 
   @override
@@ -33,10 +40,19 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _comingSoon() {
+  Future<void> _openCreateItem() async {
+    final item = await Navigator.of(context).push<Item>(
+      MaterialPageRoute(
+        builder: (_) => CreateItemPage(api: _api),
+      ),
+    );
+    if (!mounted || item == null) return;
+
+    _reload();
+    widget.onItemCreated();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Fitur pasang barang segera hadir.')));
+      ..showSnackBar(SnackBar(content: Text('${item.name} berhasil dipasang.')));
   }
 
   @override
@@ -77,7 +93,7 @@ class _HomePageState extends State<HomePage> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _comingSoon,
+                onPressed: _openCreateItem,
                 icon: const Icon(Icons.add),
                 label: const Text('Pasang barang'),
                 style: FilledButton.styleFrom(

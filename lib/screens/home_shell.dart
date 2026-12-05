@@ -41,13 +41,20 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  void _refreshCatalog() {
+    setState(() => _request = _request.explore());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,
         children: [
-          HomePage(onExplore: _explore),
+          HomePage(
+            onExplore: _explore,
+            onItemCreated: _refreshCatalog,
+          ),
           CatalogPage(request: _request, onBack: () => setState(() => _index = _beranda)),
           TransactionHistoryPage(onBack: () => setState(() => _index = _beranda)),
           const ForumPage(),

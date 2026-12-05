@@ -65,6 +65,47 @@ class KatalogApi {
     return Item.fromJson(json);
   }
 
+  /// `POST /api/v1/items/` to publish a new barang.
+  Future<Item> createItem({
+    required String name,
+    required String description,
+    required String category,
+    required String condition,
+    required String locationName,
+    required String contact,
+    required String transactionType,
+    int? price,
+  }) async {
+    try {
+      final response = await _client.post(
+        _uri('/api/v1/items/'),
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'name': name,
+          'description': description,
+          'category': category,
+          'condition': condition,
+          'location_name': locationName,
+          'contact': contact,
+          'transaction_type': transactionType,
+          'price': price,
+        }),
+      );
+      _ensureSuccess(response);
+      final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return Item.fromJson(json);
+    } on ApiException {
+      rethrow;
+    } on FormatException {
+      throw const ApiException('Respons server tidak valid.');
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
   /// `POST /api/v1/items/<id>/ajukan/` to request an adoption or purchase.
   Future<void> requestItem(String id) async {
     try {
@@ -127,6 +168,10 @@ class KatalogApi {
       if (decoded is Map<String, dynamic>) {
         final detail = decoded['detail'] ?? decoded['message'];
         if (detail is String && detail.isNotEmpty) return detail;
+        for (final value in decoded.values) {
+          if (value is List && value.isNotEmpty) return value.first.toString();
+          if (value is String && value.isNotEmpty) return value;
+        }
       }
     } on FormatException {
       // Use the HTTP status when the server does not return JSON.
