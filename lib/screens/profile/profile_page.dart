@@ -1,6 +1,8 @@
 ﻿import 'package:material_ui/material_ui.dart';
 
+import '../../services/katalog_api.dart';
 import '../../theme.dart';
+import '../katalog/my_items_page.dart';
 
 /// Static profile screen matching the current mobile design mockup.
 /// Replace the sample profile values with API data when auth is integrated.
@@ -37,6 +39,12 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
+  void _openMyItems() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => MyItemsPage(api: KatalogApi())),
+    );
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -61,7 +69,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 16),
                     _OutlineAction(
                       label: 'Barang saya',
-                      onPressed: () => _showMessage('Barang saya segera hadir.'),
+                      onPressed: _openMyItems,
                     ),
                     const SizedBox(height: 16),
                     _OutlineAction(

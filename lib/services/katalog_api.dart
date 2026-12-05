@@ -52,6 +52,12 @@ class KatalogApi {
     return ItemPage.fromJson(json);
   }
 
+  /// `GET /api/v1/items/mine/` for the signed-in user's own barang.
+  Future<ItemPage> fetchMyItems({int page = 1}) async {
+    final json = await _get(_uri('/api/v1/items/mine/', {'page': '$page'}));
+    return ItemPage.fromJson(json);
+  }
+
   /// `GET /api/v1/transactions/` (login required). [type] is ADOPSI or JUAL.
   Future<TransactionPage> fetchTransactions({String type = '', int page = 1}) async {
     final params = {if (type.isNotEmpty) 'type': type, 'page': '$page'};
