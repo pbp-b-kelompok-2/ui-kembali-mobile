@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../models/catalog_filter.dart';
 import '../../models/item.dart';
@@ -26,6 +29,8 @@ class _CreateItemPageState extends State<CreateItemPage> {
   String _condition = 'BAIK';
   String _transactionType = 'ADOPSI';
   bool _isSubmitting = false;
+  Uint8List? _photoBytes;
+  String? _photoFilename;
 
   @override
   void dispose() {
@@ -53,6 +58,8 @@ class _CreateItemPageState extends State<CreateItemPage> {
         price: _transactionType == 'JUAL'
             ? int.parse(_priceController.text.trim())
             : null,
+        photoBytes: _photoBytes,
+        photoFilename: _photoFilename,
       );
       if (!mounted) return;
       setState(() => _isSubmitting = false);
@@ -83,6 +90,41 @@ class _CreateItemPageState extends State<CreateItemPage> {
     }
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+      if (photo == null) return;
+
+      final bytes = await photo.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Ukuran foto maksimal 5 MB.')),
+          );
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _photoBytes = bytes;
+        _photoFilename = photo.name;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Foto tidak dapat dibuka. Coba lagi.')),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -108,6 +150,8 @@ class _CreateItemPageState extends State<CreateItemPage> {
                 'Bagikan barang yang masih layak pakai kepada warga UI.',
                 style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
               ),
+              const SizedBox(height: 20),
+              _photoPicker(),
               const SizedBox(height: 20),
               _transactionChoice(),
               const SizedBox(height: 20),
@@ -276,6 +320,59 @@ class _CreateItemPageState extends State<CreateItemPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _photoPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('Foto barang (opsional)'),
+        const SizedBox(height: 8),
+        InkWell(
+          onTap: _isSubmitting ? null : _pickPhoto,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 176,
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppColors.subtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: _photoBytes == null
+                ? const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_photo_alternate_outlined, size: 32),
+                      SizedBox(height: 8),
+                      Text('Ketuk untuk memilih foto'),
+                      SizedBox(height: 4),
+                      Text('JPG, PNG, atau WEBP · Maks. 5 MB'),
+                    ],
+                  )
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.memory(_photoBytes!, fit: BoxFit.cover),
+                      Positioned(
+                        right: 8,
+                        top: 8,
+                        child: IconButton.filledTonal(
+                          onPressed: () => setState(() {
+                            _photoBytes = null;
+                            _photoFilename = null;
+                          }),
+                          icon: const Icon(Icons.close),
+                          tooltip: 'Hapus foto',
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ],
     );
   }
 

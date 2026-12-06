@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -96,22 +97,41 @@ class KatalogApi {
     required String contact,
     required String transactionType,
     int? price,
+    Uint8List? photoBytes,
+    String? photoFilename,
   }) async {
     try {
-      final response = await _client.post(
-        _uri('/api/v1/items/'),
-        headers: _headers(hasJsonBody: true),
-        body: jsonEncode({
-          'name': name,
-          'description': description,
-          'category': category,
-          'condition': condition,
-          'location_name': locationName,
-          'contact': contact,
-          'transaction_type': transactionType,
-          'price': price,
-        }),
-      );
+      final fields = {
+        'name': name,
+        'description': description,
+        'category': category,
+        'condition': condition,
+        'location_name': locationName,
+        'contact': contact,
+        'transaction_type': transactionType,
+        if (price != null) 'price': price.toString(),
+      };
+
+      final http.Response response;
+      if (photoBytes != null) {
+        final request = http.MultipartRequest('POST', _uri('/api/v1/items/'))
+          ..headers.addAll(_headers())
+          ..fields.addAll(fields);
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'photo',
+            photoBytes,
+            filename: photoFilename ?? 'foto-barang.jpg',
+          ),
+        );
+        response = await http.Response.fromStream(await _client.send(request));
+      } else {
+        response = await _client.post(
+          _uri('/api/v1/items/'),
+          headers: _headers(hasJsonBody: true),
+          body: jsonEncode({...fields, 'price': price}),
+        );
+      }
       _ensureSuccess(response);
       final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       return Item.fromJson(json);
