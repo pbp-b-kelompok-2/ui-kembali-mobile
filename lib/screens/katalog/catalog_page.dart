@@ -32,6 +32,9 @@ class _CatalogPageState extends State<CatalogPage> {
   final _scroll = ScrollController();
   final _searchController = TextEditingController();
   final _locationController = TextEditingController();
+  final _minPriceController = TextEditingController();
+  final _maxPriceController = TextEditingController();
+  final _priceFilterFormKey = GlobalKey<FormState>();
   Timer? _debounce;
 
   CatalogFilter _filter = const CatalogFilter(); // what the list shows
@@ -63,6 +66,8 @@ class _CatalogPageState extends State<CatalogPage> {
     _scroll.dispose();
     _searchController.dispose();
     _locationController.dispose();
+    _minPriceController.dispose();
+    _maxPriceController.dispose();
     super.dispose();
   }
 
@@ -72,6 +77,8 @@ class _CatalogPageState extends State<CatalogPage> {
     _draft = filter;
     _searchController.text = filter.query;
     _locationController.text = filter.location;
+    _minPriceController.text = filter.minPrice;
+    _maxPriceController.text = filter.maxPrice;
     _load(reset: true);
   }
 
@@ -122,7 +129,28 @@ class _CatalogPageState extends State<CatalogPage> {
 
   void _applyPanel() {
     FocusScope.of(context).unfocus();
-    _apply(_filter.copyWith(category: _draft.category, condition: _draft.condition, sort: _draft.sort, location: _locationController.text.trim()));
+    if (!_priceFilterFormKey.currentState!.validate()) return;
+
+    final minText = _minPriceController.text.trim();
+    final maxText = _maxPriceController.text.trim();
+    final minPrice = int.tryParse(minText);
+    final maxPrice = int.tryParse(maxText);
+
+    if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Harga minimum tidak boleh melebihi harga maksimum.')));
+      return;
+    }
+
+    _apply(_filter.copyWith(
+      category: _draft.category,
+      condition: _draft.condition,
+      sort: _draft.sort,
+      location: _locationController.text.trim(),
+      minPrice: minText,
+      maxPrice: maxText,
+    ));
   }
 
   void _openItem(Item item) {
@@ -165,7 +193,15 @@ class _CatalogPageState extends State<CatalogPage> {
               onSelected: (type) => _apply(_filter.copyWith(type: type)),
             ),
             const SizedBox(height: 16),
-            _FilterPanel(draft: _draft, locationController: _locationController, onChanged: (draft) => setState(() => _draft = draft), onApply: _applyPanel),
+            _FilterPanel(
+              draft: _draft,
+              locationController: _locationController,
+              minPriceController: _minPriceController,
+              maxPriceController: _maxPriceController,
+              priceFormKey: _priceFilterFormKey,
+              onChanged: (draft) => setState(() => _draft = draft),
+              onApply: _applyPanel,
+            ),
             const SizedBox(height: 20),
             const Text(
               'Hasil pencarian',
@@ -247,65 +283,155 @@ class _TypeChips extends StatelessWidget {
 }
 
 class _FilterPanel extends StatelessWidget {
-  const _FilterPanel({required this.draft, required this.locationController, required this.onChanged, required this.onApply});
+  const _FilterPanel({
+    required this.draft,
+    required this.locationController,
+    required this.minPriceController,
+    required this.maxPriceController,
+    required this.priceFormKey,
+    required this.onChanged,
+    required this.onApply,
+  });
 
   final CatalogFilter draft;
   final TextEditingController locationController;
+  final TextEditingController minPriceController;
+  final TextEditingController maxPriceController;
+  final GlobalKey<FormState> priceFormKey;
   final ValueChanged<CatalogFilter> onChanged;
   final VoidCallback onApply;
 
   @override
   Widget build(BuildContext context) {
+    final category = categoryLabels[draft.category] ?? 'Semua';
+    final condition = conditionLabels[draft.condition] ?? 'Semua';
+    final sort = sortLabels[draft.sort] ?? 'Terbaru';
+    final location = locationController.text.trim().isEmpty
+        ? 'Semua lokasi'
+        : locationController.text.trim();
+    final minPrice = minPriceController.text.trim();
+    final maxPrice = maxPriceController.text.trim();
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.subtle, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Filter pencarian',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          // Keep the filter summary compact; expand it to edit the fields.
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            maintainState: true,
+            title: const Text(
+              'Filter pencarian',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Kategori: $category  ·  Lokasi: $location'),
+                Text('Kondisi: $condition  ·  Urutkan: $sort'),
+                if (minPrice.isNotEmpty || maxPrice.isNotEmpty)
+                  Text(
+                    'Harga: ${minPrice.isEmpty ? 'bebas' : 'Rp$minPrice'}'
+                    ' – ${maxPrice.isEmpty ? 'bebas' : 'Rp$maxPrice'}',
+                  ),
+              ],
+            ),
             children: [
-              Expanded(
-                child: _Dropdown(
-                  label: 'Kategori',
-                  value: draft.category,
-                  options: categoryLabels,
-                  onChanged: (v) => onChanged(draft.copyWith(category: v)),
-                ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _Dropdown(
+                      label: 'Kategori',
+                      value: draft.category,
+                      options: categoryLabels,
+                      onChanged: (v) => onChanged(draft.copyWith(category: v)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: locationController,
+                      onChanged: (_) => onChanged(draft),
+                      decoration: _fieldDecoration('Lokasi', hint: 'Semua'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: locationController,
-                  decoration: _fieldDecoration('Lokasi', hint: 'Semua'),
-                ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _Dropdown(
+                      label: 'Kondisi',
+                      value: draft.condition,
+                      options: conditionLabels,
+                      onChanged: (v) => onChanged(draft.copyWith(condition: v)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Dropdown(
+                      label: 'Urutkan',
+                      value: draft.sort,
+                      options: sortLabels,
+                      onChanged: (v) => onChanged(draft.copyWith(sort: v)),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Dropdown(
-                  label: 'Kondisi',
-                  value: draft.condition,
-                  options: conditionLabels,
-                  onChanged: (v) => onChanged(draft.copyWith(condition: v)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Dropdown(
-                  label: 'Urutkan',
-                  value: draft.sort,
-                  options: sortLabels,
-                  onChanged: (v) => onChanged(draft.copyWith(sort: v)),
+              const SizedBox(height: 12),
+              Form(
+                key: priceFormKey,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: minPriceController,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => onChanged(draft),
+                        decoration: InputDecoration(
+                          labelText: 'Harga minimum',
+                          prefixText: 'Rp ',
+                          hintText: 'Tanpa batas',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        validator: _validatePrice,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: maxPriceController,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => onChanged(draft),
+                        decoration: InputDecoration(
+                          labelText: 'Harga maksimum',
+                          prefixText: 'Rp ',
+                          hintText: 'Tanpa batas',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        validator: _validatePrice,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -329,6 +455,16 @@ class _FilterPanel extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String? _validatePrice(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+
+    final price = int.tryParse(text);
+    if (price == null) return 'Masukkan angka';
+    if (price < 0) return 'Harga tidak boleh negatif';
+    return null;
   }
 }
 
