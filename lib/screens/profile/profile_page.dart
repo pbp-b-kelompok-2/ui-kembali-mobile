@@ -1,5 +1,8 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../../services/auth_state.dart';
+import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
 import '../../theme.dart';
 import '../katalog/my_items_page.dart';
@@ -11,10 +14,14 @@ class ProfilePage extends StatefulWidget {
     super.key,
     this.onBack,
     this.onTransactions,
+    this.api,
+    this.chatApi,
   });
 
   final VoidCallback? onBack;
   final VoidCallback? onTransactions;
+  final KatalogApi? api;
+  final ChatApi? chatApi;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -40,8 +47,11 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _openMyItems() {
+    final authState = context.read<AuthState>();
+    final api = widget.api ?? KatalogApi(tokenProvider: () => authState.token);
+    final chatApi = widget.chatApi ?? ChatApi(tokenProvider: () => authState.token);
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => MyItemsPage(api: KatalogApi())),
+      MaterialPageRoute(builder: (_) => MyItemsPage(api: api, chatApi: chatApi)),
     );
   }
 
@@ -53,6 +63,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = context.watch<AuthState>();
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
@@ -66,6 +77,27 @@ class _ProfilePageState extends State<ProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _IdentityCard(),
+                    const SizedBox(height: 12),
+                    _OutlineAction(
+                      label: authState.isBusy
+                          ? 'Menghubungkan...'
+                          : authState.isAuthenticated
+                              ? 'Keluar dari akun'
+                              : 'Masuk dengan SSO UI',
+                      onPressed: authState.isBusy
+                          ? null
+                          : () async {
+                              try {
+                                if (authState.isAuthenticated) {
+                                  await authState.signOut();
+                                } else {
+                                  await authState.signIn();
+                                }
+                              } on AuthException catch (error) {
+                                if (mounted) _showMessage(error.message);
+                              }
+                            },
+                    ),
                     const SizedBox(height: 16),
                     _OutlineAction(
                       label: 'Barang saya',

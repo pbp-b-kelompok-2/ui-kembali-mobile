@@ -1,10 +1,13 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../models/catalog_filter.dart';
+import '../services/auth_state.dart';
+import '../services/chat_api.dart';
+import '../services/katalog_api.dart';
 import 'forum/forum_page.dart';
 import 'home_page.dart';
 import 'katalog/catalog_page.dart';
-import 'placeholder_page.dart';
 import 'profile/profile_page.dart';
 import 'transactions/transaction_history_page.dart';
 
@@ -23,6 +26,13 @@ class _HomeShellState extends State<HomeShell> {
 
   int _index = _beranda;
   CatalogFilter _request = const CatalogFilter();
+  late final AuthState _authState = context.read<AuthState>();
+  late final KatalogApi _katalogApi = KatalogApi(
+    tokenProvider: () => _authState.token,
+  );
+  late final ChatApi _chatApi = ChatApi(
+    tokenProvider: () => _authState.token,
+  );
 
   /// Beranda shortcuts: open Jelajahi with a filter already applied.
   void _explore(CatalogFilter filter) {
@@ -54,11 +64,24 @@ class _HomeShellState extends State<HomeShell> {
           HomePage(
             onExplore: _explore,
             onItemCreated: _refreshCatalog,
+            api: _katalogApi,
+            chatApi: _chatApi,
           ),
-          CatalogPage(request: _request, onBack: () => setState(() => _index = _beranda)),
-          TransactionHistoryPage(onBack: () => setState(() => _index = _beranda)),
+          CatalogPage(
+            api: _katalogApi,
+            chatApi: _chatApi,
+            request: _request,
+            onBack: () => setState(() => _index = _beranda),
+          ),
+          TransactionHistoryPage(
+            api: _katalogApi,
+            chatApi: _chatApi,
+            onBack: () => setState(() => _index = _beranda),
+          ),
           const ForumPage(),
           ProfilePage(
+            api: _katalogApi,
+            chatApi: _chatApi,
             onBack: () => setState(() => _index = _beranda),
             onTransactions: () => setState(() => _index = _transaksi),
           ),

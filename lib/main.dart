@@ -1,9 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'screens/home_shell.dart';
+import 'services/auth_state.dart';
 import 'theme.dart';
 
-void main() => runApp(const UIKembaliApp());
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AuthState(),
+      child: const UIKembaliApp(),
+    ),
+  );
+}
 
 class UIKembaliApp extends StatelessWidget {
   const UIKembaliApp({super.key});

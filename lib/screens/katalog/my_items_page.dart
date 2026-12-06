@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/item.dart';
+import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
 import '../../theme.dart';
 import '../../widgets/item_card.dart';
@@ -8,9 +9,10 @@ import 'item_detail_page.dart';
 
 /// Daftar barang yang dipasang oleh pengguna yang sedang masuk.
 class MyItemsPage extends StatefulWidget {
-  const MyItemsPage({super.key, required this.api});
+  const MyItemsPage({super.key, required this.api, this.chatApi});
 
   final KatalogApi api;
+  final ChatApi? chatApi;
 
   @override
   State<MyItemsPage> createState() => _MyItemsPageState();
@@ -28,7 +30,7 @@ class _MyItemsPageState extends State<MyItemsPage> {
   void _openItem(Item item) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ItemDetailPage(item: item, api: widget.api),
+        builder: (_) => ItemDetailPage(item: item, api: widget.api, chatApi: widget.chatApi),
       ),
     );
   }

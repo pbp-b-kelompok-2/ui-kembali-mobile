@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/catalog_filter.dart';
 import '../models/item.dart';
+import '../services/chat_api.dart';
 import '../services/katalog_api.dart';
 import '../theme.dart';
 import '../widgets/item_card.dart';
@@ -15,14 +16,16 @@ class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.onExplore,
-    required this.onItemCreated,
+    this.onItemCreated,
     this.api,
+    this.chatApi,
   });
 
   /// Switches to the Jelajahi tab with the given filter applied.
   final ValueChanged<CatalogFilter> onExplore;
-  final VoidCallback onItemCreated;
+  final VoidCallback? onItemCreated;
   final KatalogApi? api;
+  final ChatApi? chatApi;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -30,13 +33,14 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final KatalogApi _api = widget.api ?? KatalogApi();
+  late final ChatApi _chatApi = widget.chatApi ?? ChatApi();
   late Future<ItemPage> _future = _api.fetchItems();
 
   void _reload() => setState(() => _future = _api.fetchItems());
 
   void _openItem(Item item) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ItemDetailPage(item: item, api: _api)),
+      MaterialPageRoute(builder: (_) => ItemDetailPage(item: item, api: _api, chatApi: _chatApi)),
     );
   }
 
@@ -49,7 +53,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted || item == null) return;
 
     _reload();
-    widget.onItemCreated();
+    widget.onItemCreated?.call();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('${item.name} berhasil dipasang.')));

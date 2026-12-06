@@ -22,12 +22,27 @@ class ApiException implements Exception {
 
 /// Calls the Django REST Framework endpoints of the katalog module.
 class KatalogApi {
-  KatalogApi({http.Client? client, String? baseUrl})
+  KatalogApi({
+    http.Client? client,
+    String? baseUrl,
+    String? Function()? tokenProvider,
+  })
       : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? apiBaseUrl;
+        _baseUrl = baseUrl ?? apiBaseUrl,
+        _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
+  final String? Function()? _tokenProvider;
+
+  Map<String, String> _headers({bool hasJsonBody = false}) {
+    final token = _tokenProvider?.call();
+    return {
+      'Accept': 'application/json',
+      if (hasJsonBody) 'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+    };
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$_baseUrl$path').replace(queryParameters: query);
@@ -85,10 +100,7 @@ class KatalogApi {
     try {
       final response = await _client.post(
         _uri('/api/v1/items/'),
-        headers: const {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers: _headers(hasJsonBody: true),
         body: jsonEncode({
           'name': name,
           'description': description,
@@ -117,10 +129,7 @@ class KatalogApi {
     try {
       final response = await _client.post(
         _uri('/api/v1/items/$id/ajukan/'),
-        headers: const {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers: _headers(hasJsonBody: true),
         body: '{}',
       );
       _ensureSuccess(response);
@@ -135,7 +144,7 @@ class KatalogApi {
     try {
       final response = await _client.get(
         uri,
-        headers: const {'Accept': 'application/json'},
+        headers: _headers(),
       );
       _ensureSuccess(response);
       return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
