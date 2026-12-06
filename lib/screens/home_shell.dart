@@ -1,6 +1,7 @@
 ﻿import 'package:material_ui/material_ui.dart';
 
 import '../models/catalog_filter.dart';
+import '../services/auth_state.dart';
 import 'forum/forum_page.dart';
 import 'home_page.dart';
 import 'katalog/catalog_page.dart';
@@ -10,7 +11,9 @@ import 'transactions/transaction_history_page.dart';
 
 /// Bottom navigation: Beranda, Jelajahi, Transaksi, Forum, Profil.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.authState});
+
+  final AuthState? authState;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -50,6 +53,7 @@ class _HomeShellState extends State<HomeShell> {
           TransactionHistoryPage(onBack: () => setState(() => _index = _beranda)),
           const ForumPage(),
           ProfilePage(
+            authState: widget.authState,
             onBack: () => setState(() => _index = _beranda),
             onTransactions: () => setState(() => _index = _transaksi),
           ),
