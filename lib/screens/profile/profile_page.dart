@@ -5,6 +5,7 @@ import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
 import '../../theme.dart';
+import '../../widgets/auth_guard.dart';
 import '../katalog/my_items_page.dart';
 
 /// Static profile screen matching the current mobile design mockup.
@@ -46,7 +47,8 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  void _openMyItems() {
+  Future<void> _openMyItems() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
     final authState = context.read<AuthState>();
     final api = widget.api ?? KatalogApi(tokenProvider: () => authState.token);
     final chatApi = widget.chatApi ?? ChatApi(tokenProvider: () => authState.token);
@@ -90,8 +92,8 @@ class _ProfilePageState extends State<ProfilePage> {
                               try {
                                 if (authState.isAuthenticated) {
                                   await authState.signOut();
-                                } else {
-                                  await authState.signIn();
+                                } else if (await ensureLoggedIn(context) && mounted) {
+                                  _showMessage('Berhasil masuk.');
                                 }
                               } on AuthException catch (error) {
                                 if (mounted) _showMessage(error.message);

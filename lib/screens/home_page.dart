@@ -5,6 +5,7 @@ import '../models/item.dart';
 import '../services/chat_api.dart';
 import '../services/katalog_api.dart';
 import '../theme.dart';
+import '../widgets/auth_guard.dart';
 import '../widgets/item_card.dart';
 import 'katalog/create_item_page.dart';
 import 'katalog/item_detail_page.dart';
@@ -45,6 +46,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openCreateItem() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
     final item = await Navigator.of(context).push<Item>(
       MaterialPageRoute(
         builder: (_) => CreateItemPage(api: _api),

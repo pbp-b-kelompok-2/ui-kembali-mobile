@@ -5,6 +5,7 @@ import '../models/catalog_filter.dart';
 import '../services/auth_state.dart';
 import '../services/chat_api.dart';
 import '../services/katalog_api.dart';
+import '../widgets/auth_guard.dart';
 import 'forum/forum_page.dart';
 import 'home_page.dart';
 import 'katalog/catalog_page.dart';
@@ -30,25 +31,38 @@ class _HomeShellState extends State<HomeShell> {
   late final KatalogApi _katalogApi = KatalogApi(
     tokenProvider: () => _authState.token,
   );
-  late final ChatApi _chatApi = ChatApi(
-    tokenProvider: () => _authState.token,
-  );
+  late final ChatApi _chatApi = ChatApi(tokenProvider: () => _authState.token);
 
   /// Beranda shortcuts: open Jelajahi with a filter already applied.
   void _explore(CatalogFilter filter) {
     setState(() {
-      _request = _request.copyWith(
-        query: filter.query,
-        category: filter.category,
-        type: filter.type,
-        condition: filter.condition,
-        location: filter.location,
-        sort: filter.sort,
-        minPrice: filter.minPrice,
-        maxPrice: filter.maxPrice,
-      ).explore();
+      _request = _request
+          .copyWith(
+            query: filter.query,
+            category: filter.category,
+            type: filter.type,
+            condition: filter.condition,
+            location: filter.location,
+            sort: filter.sort,
+            minPrice: filter.minPrice,
+            maxPrice: filter.maxPrice,
+          )
+          .explore();
       _index = _jelajahi;
     });
+  }
+
+  Future<void> _openTransactions() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    setState(() => _index = _transaksi);
+  }
+
+  Future<void> _selectDestination(int value) async {
+    if (value == _transaksi) {
+      await _openTransactions();
+      return;
+    }
+    setState(() => _index = value);
   }
 
   void _refreshCatalog() {
@@ -57,6 +71,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = context.watch<AuthState>();
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -73,29 +88,40 @@ class _HomeShellState extends State<HomeShell> {
             request: _request,
             onBack: () => setState(() => _index = _beranda),
           ),
-          TransactionHistoryPage(
-            api: _katalogApi,
-            chatApi: _chatApi,
-            onBack: () => setState(() => _index = _beranda),
-          ),
+          authState.isAuthenticated && _index == _transaksi
+              ? TransactionHistoryPage(
+                  api: _katalogApi,
+                  chatApi: _chatApi,
+                  onBack: () => setState(() => _index = _beranda),
+                )
+              : const SizedBox.shrink(),
           const ForumPage(),
           ProfilePage(
             api: _katalogApi,
             chatApi: _chatApi,
             onBack: () => setState(() => _index = _beranda),
-            onTransactions: () => setState(() => _index = _transaksi),
+            onTransactions: _openTransactions,
           ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
+        onDestinationSelected: _selectDestination,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.recycling), label: 'Beranda'),
           NavigationDestination(icon: Icon(Icons.search), label: 'Jelajahi'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Transaksi'),
-          NavigationDestination(icon: Icon(Icons.forum_outlined), label: 'Forum'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profil'),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            label: 'Transaksi',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.forum_outlined),
+            label: 'Forum',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Profil',
+          ),
         ],
       ),
     );

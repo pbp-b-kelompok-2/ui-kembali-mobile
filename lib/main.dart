@@ -7,8 +7,10 @@ import 'theme.dart';
 
 void main() {
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AuthState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthState()),
+      ],
       child: const UIKembaliApp(),
     ),
   );

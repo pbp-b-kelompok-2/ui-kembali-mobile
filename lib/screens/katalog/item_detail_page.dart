@@ -5,6 +5,7 @@ import '../chat/chat_conversation_page.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
 import '../../theme.dart';
+import '../../widgets/auth_guard.dart';
 
 /// Detail of one barang, loaded from `GET /api/v1/items/<id>/`.
 class ItemDetailPage extends StatefulWidget {
@@ -28,6 +29,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   void _retry() => setState(() => _future = _api.fetchItem(widget.item.id));
 
   Future<void> _requestItem() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
     setState(() => _isRequesting = true);
     try {
       await _api.requestItem(widget.item.id);
@@ -55,6 +57,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   }
 
   Future<void> _openChat(Item item) async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
     try {
       final conversation = await _chatApi.openConversation(item.id);
       if (!mounted) return;
