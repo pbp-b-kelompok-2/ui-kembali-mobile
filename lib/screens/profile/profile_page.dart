@@ -1,6 +1,11 @@
-﻿import 'package:material_ui/material_ui.dart';
+﻿import 'dart:async';
 
-import '../../theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:ui_kembali_mobile/models/user_profile.dart';
+
+import 'package:ui_kembali_mobile/services/auth_state.dart';
+import 'package:ui_kembali_mobile/theme.dart';
 
 /// Static profile screen matching the current mobile design mockup.
 /// Replace the sample profile values with API data when auth is integrated.
@@ -9,17 +14,19 @@ class ProfilePage extends StatefulWidget {
     super.key,
     this.onBack,
     this.onTransactions,
+    this.authState,
   });
 
   final VoidCallback? onBack;
   final VoidCallback? onTransactions;
+  final AuthState? authState;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final _nickname = TextEditingController(text: 'Nadia');
+  final _nickname = TextEditingController(text: '');
   final _phone = TextEditingController(text: '+62 812 3456 7890');
   final _meetingPoint = TextEditingController(
     text: 'Perpustakaan UI, Stasiun UI',
@@ -29,7 +36,29 @@ class _ProfilePageState extends State<ProfilePage> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    widget.authState?.addListener(_authChanged);
+    if (widget.authState != null) unawaited(widget.authState!.refreshProfile());
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authState != widget.authState) {
+      oldWidget.authState?.removeListener(_authChanged);
+      widget.authState?.addListener(_authChanged);
+      if (widget.authState != null) unawaited(widget.authState!.refreshProfile());
+    }
+  }
+
+  void _authChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    widget.authState?.removeListener(_authChanged);
     _nickname.dispose();
     _phone.dispose();
     _meetingPoint.dispose();
@@ -45,6 +74,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    // UserProfile? profile = widget.authState!.profile; //TODO: maybe used for filling the auth form text
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
@@ -57,7 +87,19 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _IdentityCard(),
+                    if (widget.authState != null) ...[
+                      _AuthenticationAction(authState: widget.authState!),
+                      if (widget.authState!.isLoggedIn &&
+                          widget.authState!.profile?.isComplete == false) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Profil Anda belum lengkap. Lengkapi profil sebelum menggunakan semua fitur.',
+                          style: TextStyle(color: AppColors.inkSoft, fontSize: 12),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                    ],
+                    _IdentityCard(profile: widget.authState?.profile),
                     const SizedBox(height: 16),
                     _OutlineAction(
                       label: 'Barang saya',
@@ -86,7 +128,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 18),
                     const _ProfileLabel('Nama lengkap'),
                     const SizedBox(height: 8),
-                    const _ReadOnlyField(value: 'Nadia Ayuningtyas'),
+                    _ReadOnlyField(value: widget.authState?.profile?.nama ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Nama panggilan'),
                     const SizedBox(height: 8),
@@ -94,11 +136,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 24),
                     const _ProfileLabel('Program studi'),
                     const SizedBox(height: 8),
-                    const _ReadOnlyField(value: 'Biologi, FMIPA'),
+                    _ReadOnlyField(value: widget.authState?.profile?.faculty ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Angkatan'),
                     const SizedBox(height: 8),
-                    const _ReadOnlyField(value: '2022'),
+                    _ReadOnlyField(value: widget.authState?.profile?.angkatan ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Nomor WhatsApp'),
                     const SizedBox(height: 8),
@@ -147,6 +189,57 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 }
 
+class _AuthenticationAction extends StatelessWidget {
+  const _AuthenticationAction({required this.authState});
+
+  final AuthState authState;
+
+  Future<void> _activate(BuildContext context) async {
+    try {
+      if (authState.isLoggedIn) {
+        await authState.logout();
+      } else {
+        await authState.login();
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(authState.isLoggedIn ? 'Berhasil masuk.' : 'Berhasil keluar.'),
+        ));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(authState.isLoggedIn
+              ? 'Login SSO gagal. Silakan coba lagi.'
+              : 'Token lokal dihapus, tetapi server gagal mencabut token.'),
+        ));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: authState,
+        builder: (context, _) => FilledButton.icon(
+          onPressed: authState.isBusy ? null : () => _activate(context),
+          style: FilledButton.styleFrom(
+            backgroundColor: authState.isLoggedIn ? AppColors.surface : AppColors.yellow,
+            foregroundColor: AppColors.ink,
+            side: authState.isLoggedIn ? const BorderSide(color: AppColors.line) : null,
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: authState.isBusy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(authState.isLoggedIn ? Icons.logout : Icons.login),
+          label: Text(authState.isLoggedIn ? 'Keluar' : 'Masuk dengan SSO'),
+        ),
+      );
+}
+
 class _PageHeader extends StatelessWidget {
   const _PageHeader({this.onBack});
 
@@ -181,10 +274,19 @@ class _PageHeader extends StatelessWidget {
 }
 
 class _IdentityCard extends StatelessWidget {
-  const _IdentityCard();
+  const _IdentityCard({this.profile});
+
+  final UserProfile? profile;
 
   @override
   Widget build(BuildContext context) {
+    final displayName = profile?.nama.isNotEmpty == true
+        ? profile!.nama
+        : profile?.username ?? 'Profil UIKembali';
+    final facultyYear = [
+      if (profile?.faculty.isNotEmpty == true) profile!.faculty,
+      if (profile?.angkatan.isNotEmpty == true) profile!.angkatan,
+    ].join(' · ');
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       decoration: BoxDecoration(
@@ -200,8 +302,8 @@ class _IdentityCard extends StatelessWidget {
             color: AppColors.greenDark,
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Nadia Ayuningtyas',
+          Text(
+            displayName,
             style: TextStyle(
               color: AppColors.ink,
               fontSize: 24,
@@ -210,8 +312,8 @@ class _IdentityCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Biologi · FMIPA 2022',
+          Text(
+            facultyYear.isEmpty ? 'Masuk untuk memuat profil' : facultyYear,
             style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
           ),
           const SizedBox(height: 12),
