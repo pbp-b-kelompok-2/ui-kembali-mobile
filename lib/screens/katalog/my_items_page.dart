@@ -5,6 +5,7 @@ import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
 import '../../theme.dart';
 import '../../widgets/item_card.dart';
+import 'create_item_page.dart';
 import 'item_detail_page.dart';
 
 /// Daftar barang yang dipasang oleh pengguna yang sedang masuk.
@@ -30,12 +31,65 @@ class _MyItemsPageState extends State<MyItemsPage> {
   void _openItem(Item item) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ItemDetailPage(item: item, api: widget.api, chatApi: widget.chatApi),
+        builder: (_) => ItemDetailPage(
+          item: item,
+          api: widget.api,
+          chatApi: widget.chatApi,
+        ),
       ),
     );
   }
 
   void _retry() => setState(() => _future = widget.api.fetchMyItems());
+
+  Future<void> _editItem(Item item) async {
+    final updatedItem = await Navigator.of(context).push<Item>(
+      MaterialPageRoute(
+        builder: (_) => CreateItemPage(api: widget.api, item: item),
+      ),
+    );
+    if (updatedItem != null && mounted) _retry();
+  }
+
+  Future<void> _deleteItem(Item item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus barang?'),
+        content: Text('${item.name} akan dihapus dari katalog.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await widget.api.deleteItem(item.id);
+      if (!mounted) return;
+      _retry();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Barang berhasil dihapus.')),
+        );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final message = error.needsLogin
+          ? 'Masuk lagi untuk menghapus barang.'
+          : error.message;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,10 +157,44 @@ class _MyItemsPageState extends State<MyItemsPage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: items.length,
-              itemBuilder: (context, index) => ItemCard(
-                item: items[index],
-                onTap: () => _openItem(items[index]),
-              ),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return Stack(
+                  children: [
+                    ItemCard(item: item, onTap: () => _openItem(item)),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Material(
+                        color: AppColors.surface,
+                        shape: const CircleBorder(),
+                        elevation: 2,
+                        child: PopupMenuButton<_ItemAction>(
+                          tooltip: 'Kelola ${item.name}',
+                          onSelected: (action) {
+                            if (action == _ItemAction.edit) {
+                              _editItem(item);
+                            } else {
+                              _deleteItem(item);
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: _ItemAction.edit,
+                              child: Text('Ubah barang'),
+                            ),
+                            PopupMenuItem(
+                              value: _ItemAction.delete,
+                              child: Text('Hapus barang'),
+                            ),
+                          ],
+                          icon: const Icon(Icons.more_vert),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         ),
@@ -114,3 +202,5 @@ class _MyItemsPageState extends State<MyItemsPage> {
     );
   }
 }
+
+enum _ItemAction { edit, delete }
