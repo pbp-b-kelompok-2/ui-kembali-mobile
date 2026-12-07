@@ -27,10 +27,9 @@ class KatalogApi {
     http.Client? client,
     String? baseUrl,
     String? Function()? tokenProvider,
-  })
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? apiBaseUrl,
-        _tokenProvider = tokenProvider;
+  }) : _client = client ?? http.Client(),
+       _baseUrl = baseUrl ?? apiBaseUrl,
+       _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
@@ -75,7 +74,10 @@ class KatalogApi {
   }
 
   /// `GET /api/v1/transactions/` (login required). [type] is ADOPSI or JUAL.
-  Future<TransactionPage> fetchTransactions({String type = '', int page = 1}) async {
+  Future<TransactionPage> fetchTransactions({
+    String type = '',
+    int page = 1,
+  }) async {
     final params = {if (type.isNotEmpty) 'type': type, 'page': '$page'};
     final json = await _get(_uri('/api/v1/transactions/', params));
     return TransactionPage.fromJson(json);
@@ -165,9 +167,12 @@ class KatalogApi {
           filename: photoFilename ?? 'foto-barang.jpg',
         ),
       );
-      final response = await http.Response.fromStream(await _client.send(request));
+      final response = await http.Response.fromStream(
+        await _client.send(request),
+      );
       _ensureSuccess(response);
-      final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       return Item.fromJson(json);
     } on ApiException {
       rethrow;
@@ -269,14 +274,32 @@ class KatalogApi {
     }
   }
 
-  Future<Map<String, dynamic>> _get(Uri uri) async {
+  /// Accepts or rejects an incoming request from the transaction history.
+  Future<void> respondToRequest({
+    required String id,
+    required bool accept,
+  }) async {
+    final action = accept ? 'terima' : 'tolak';
     try {
-      final response = await _client.get(
-        uri,
-        headers: _headers(),
+      final response = await _client.post(
+        _uri('/api/v1/transactions/$id/$action/'),
+        headers: _headers(hasJsonBody: true),
+        body: '{}',
       );
       _ensureSuccess(response);
-      return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    } on ApiException {
+      rethrow;
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
+  Future<Map<String, dynamic>> _get(Uri uri) async {
+    try {
+      final response = await _client.get(uri, headers: _headers());
+      _ensureSuccess(response);
+      return jsonDecode(utf8.decode(response.bodyBytes))
+          as Map<String, dynamic>;
     } on ApiException {
       rethrow;
     } on FormatException {
@@ -302,7 +325,8 @@ class KatalogApi {
       throw ApiException('Barang tidak ditemukan.', statusCode: statusCode);
     }
 
-    final message = _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
+    final message =
+        _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
     throw ApiException(message, statusCode: statusCode);
   }
 

@@ -128,8 +128,10 @@ Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKem
 | `PUT`/`PATCH`/`DELETE` | `/api/v1/items/<uuid>/` | Ubah / hapus (soft delete) barang. | Pemilik barang |
 | `POST` | `/api/v1/items/<uuid>/ajukan/` | Mengajukan adopsi/pembelian. | Pengguna login, bukan pemilik |
 | `GET` | `/api/v1/transactions/` | Riwayat transaksi (sebagai peminta atau pemilik). Filter: `type`, `page`. | Pengguna login |
+| `POST` | `/api/v1/transactions/<uuid>/terima/` | Menerima permintaan masuk; permintaan pending lain untuk barang yang sama ditolak otomatis. | Pemilik barang |
+| `POST` | `/api/v1/transactions/<uuid>/tolak/` | Menolak satu permintaan masuk. | Pemilik barang |
 
-Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibulatkan sekitar 100 m. Aksi katalog yang memerlukan akun dilindungi dengan `ensureLoggedIn`; `KatalogApi` mengambil token dari `AuthState` melalui Provider dan mengirimkannya sebagai `Authorization: Token <key>`. Backend harus mengaktifkan `TokenAuthentication` pada endpoint tersebut agar aksi terautentikasi dapat digunakan dari aplikasi mobile.
+Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibulatkan sekitar 100 m. Aksi katalog yang memerlukan akun dilindungi dengan `ensureLoggedIn`; `KatalogApi` mengambil token dari `AuthState` melalui Provider dan mengirimkannya sebagai `Authorization: Token <key>`. Endpoint keputusan permintaan mengikuti API backend PR [#57](https://github.com/pbp-b-kelompok-2/ui-kembali/pull/57), yang bertumpu pada konfigurasi token di backend PR #56.
 
 ### Endpoint Django REST Framework (modul Forum)
 
