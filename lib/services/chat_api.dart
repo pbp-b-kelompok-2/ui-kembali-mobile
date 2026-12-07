@@ -8,10 +8,17 @@ import 'katalog_api.dart';
 
 /// Calls the Django REST Framework endpoints of the chat module.
 class ChatApi {
-  ChatApi({http.Client? client, String? baseUrl}) : _client = client ?? http.Client(), _baseUrl = baseUrl ?? apiBaseUrl;
+  ChatApi({
+    http.Client? client,
+    String? baseUrl,
+    String? Function()? tokenProvider,
+  })  : _client = client ?? http.Client(),
+        _baseUrl = baseUrl ?? apiBaseUrl,
+        _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
+  final String? Function()? _tokenProvider;
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
@@ -45,13 +52,19 @@ class ChatApi {
 
   Future<dynamic> _request(Uri uri, {String method = 'GET', Map<String, String>? body}) async {
     try {
+      final token = _tokenProvider?.call();
+      final headers = {
+        'Accept': 'application/json',
+        if (body != null) 'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+      };
       final response = method == 'POST'
           ? await _client.post(
               uri,
-              headers: const {'Accept': 'application/json', 'Content-Type': 'application/json'},
+              headers: headers,
               body: jsonEncode(body),
             )
-          : await _client.get(uri, headers: const {'Accept': 'application/json'});
+          : await _client.get(uri, headers: headers);
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw const ApiException('Masuk dulu untuk menggunakan chat.', needsLogin: true);
       }

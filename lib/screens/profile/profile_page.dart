@@ -1,6 +1,12 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../../services/auth_state.dart';
+import '../../services/chat_api.dart';
+import '../../services/katalog_api.dart';
 import '../../theme.dart';
+import '../../widgets/auth_guard.dart';
+import '../katalog/my_items_page.dart';
 
 /// Static profile screen matching the current mobile design mockup.
 /// Replace the sample profile values with API data when auth is integrated.
@@ -9,10 +15,14 @@ class ProfilePage extends StatefulWidget {
     super.key,
     this.onBack,
     this.onTransactions,
+    this.api,
+    this.chatApi,
   });
 
   final VoidCallback? onBack;
   final VoidCallback? onTransactions;
+  final KatalogApi? api;
+  final ChatApi? chatApi;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -37,6 +47,16 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
+  Future<void> _openMyItems() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final authState = context.read<AuthState>();
+    final api = widget.api ?? KatalogApi(tokenProvider: () => authState.token);
+    final chatApi = widget.chatApi ?? ChatApi(tokenProvider: () => authState.token);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => MyItemsPage(api: api, chatApi: chatApi)),
+    );
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -45,6 +65,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = context.watch<AuthState>();
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
@@ -58,10 +79,31 @@ class _ProfilePageState extends State<ProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _IdentityCard(),
+                    const SizedBox(height: 12),
+                    _OutlineAction(
+                      label: authState.isBusy
+                          ? 'Menghubungkan...'
+                          : authState.isAuthenticated
+                              ? 'Keluar dari akun'
+                              : 'Masuk dengan SSO UI',
+                      onPressed: authState.isBusy
+                          ? null
+                          : () async {
+                              try {
+                                if (authState.isAuthenticated) {
+                                  await authState.signOut();
+                                } else if (await ensureLoggedIn(context) && mounted) {
+                                  _showMessage('Berhasil masuk.');
+                                }
+                              } on AuthException catch (error) {
+                                if (mounted) _showMessage(error.message);
+                              }
+                            },
+                    ),
                     const SizedBox(height: 16),
                     _OutlineAction(
                       label: 'Barang saya',
-                      onPressed: () => _showMessage('Barang saya segera hadir.'),
+                      onPressed: _openMyItems,
                     ),
                     const SizedBox(height: 16),
                     _OutlineAction(

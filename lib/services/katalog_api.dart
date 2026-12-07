@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -8,8 +9,10 @@ import '../models/item.dart';
 import '../models/transaction.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.needsLogin = false});
+  const ApiException(this.message, {this.statusCode, this.needsLogin = false});
+
   final String message;
+  final int? statusCode;
 
   /// The server answered 401/403: the user has to log in first.
   final bool needsLogin;
@@ -20,12 +23,27 @@ class ApiException implements Exception {
 
 /// Calls the Django REST Framework endpoints of the katalog module.
 class KatalogApi {
-  KatalogApi({http.Client? client, String? baseUrl})
+  KatalogApi({
+    http.Client? client,
+    String? baseUrl,
+    String? Function()? tokenProvider,
+  })
       : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? apiBaseUrl;
+        _baseUrl = baseUrl ?? apiBaseUrl,
+        _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
+  final String? Function()? _tokenProvider;
+
+  Map<String, String> _headers({bool hasJsonBody = false}) {
+    final token = _tokenProvider?.call();
+    return {
+      'Accept': 'application/json',
+      if (hasJsonBody) 'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+    };
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$_baseUrl$path').replace(queryParameters: query);
@@ -41,10 +59,18 @@ class KatalogApi {
       if (filter.type.isNotEmpty) 'type': filter.type,
       if (filter.condition.isNotEmpty) 'condition': filter.condition,
       if (filter.location.isNotEmpty) 'location': filter.location,
+      if (filter.minPrice.isNotEmpty) 'min_price': filter.minPrice,
+      if (filter.maxPrice.isNotEmpty) 'max_price': filter.maxPrice,
       if (filter.sort.isNotEmpty) 'sort': filter.sort,
       'page': '$page',
     };
     final json = await _get(_uri('/api/v1/items/', params));
+    return ItemPage.fromJson(json);
+  }
+
+  /// `GET /api/v1/items/mine/` for the signed-in user's own barang.
+  Future<ItemPage> fetchMyItems({int page = 1}) async {
+    final json = await _get(_uri('/api/v1/items/mine/', {'page': '$page'}));
     return ItemPage.fromJson(json);
   }
 
@@ -61,21 +87,86 @@ class KatalogApi {
     return Item.fromJson(json);
   }
 
+  /// `POST /api/v1/items/` to publish a new barang.
+  Future<Item> createItem({
+    required String name,
+    required String description,
+    required String category,
+    required String condition,
+    required String locationName,
+    required String contact,
+    required String transactionType,
+    int? price,
+    Uint8List? photoBytes,
+    String? photoFilename,
+  }) async {
+    try {
+      final fields = {
+        'name': name,
+        'description': description,
+        'category': category,
+        'condition': condition,
+        'location_name': locationName,
+        'contact': contact,
+        'transaction_type': transactionType,
+        if (price != null) 'price': price.toString(),
+      };
+
+      final http.Response response;
+      if (photoBytes != null) {
+        final request = http.MultipartRequest('POST', _uri('/api/v1/items/'))
+          ..headers.addAll(_headers())
+          ..fields.addAll(fields);
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'photo',
+            photoBytes,
+            filename: photoFilename ?? 'foto-barang.jpg',
+          ),
+        );
+        response = await http.Response.fromStream(await _client.send(request));
+      } else {
+        response = await _client.post(
+          _uri('/api/v1/items/'),
+          headers: _headers(hasJsonBody: true),
+          body: jsonEncode({...fields, 'price': price}),
+        );
+      }
+      _ensureSuccess(response);
+      final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return Item.fromJson(json);
+    } on ApiException {
+      rethrow;
+    } on FormatException {
+      throw const ApiException('Respons server tidak valid.');
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
+  /// `POST /api/v1/items/<id>/ajukan/` to request an adoption or purchase.
+  Future<void> requestItem(String id) async {
+    try {
+      final response = await _client.post(
+        _uri('/api/v1/items/$id/ajukan/'),
+        headers: _headers(hasJsonBody: true),
+        body: '{}',
+      );
+      _ensureSuccess(response);
+    } on ApiException {
+      rethrow;
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
   Future<Map<String, dynamic>> _get(Uri uri) async {
     try {
       final response = await _client.get(
         uri,
-        headers: {'Accept': 'application/json'},
+        headers: _headers(),
       );
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        throw const ApiException('Masuk dulu untuk melanjutkan.', needsLogin: true);
-      }
-      if (response.statusCode == 404) {
-        throw const ApiException('Barang tidak ditemukan.');
-      }
-      if (response.statusCode != 200) {
-        throw ApiException('Server membalas HTTP ${response.statusCode}.');
-      }
+      _ensureSuccess(response);
       return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     } on ApiException {
       rethrow;
@@ -84,5 +175,42 @@ class KatalogApi {
     } catch (_) {
       throw const ApiException('Tidak bisa terhubung ke server.');
     }
+  }
+
+  /// Throws [ApiException] when the server response is not successful.
+  void _ensureSuccess(http.Response response) {
+    final statusCode = response.statusCode;
+    if (statusCode >= 200 && statusCode < 300) return;
+
+    if (statusCode == 401 || statusCode == 403) {
+      throw ApiException(
+        'Masuk dulu untuk melanjutkan.',
+        statusCode: statusCode,
+        needsLogin: true,
+      );
+    }
+    if (statusCode == 404) {
+      throw ApiException('Barang tidak ditemukan.', statusCode: statusCode);
+    }
+
+    final message = _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
+    throw ApiException(message, statusCode: statusCode);
+  }
+
+  String? _serverMessage(http.Response response) {
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) {
+        final detail = decoded['detail'] ?? decoded['message'];
+        if (detail is String && detail.isNotEmpty) return detail;
+        for (final value in decoded.values) {
+          if (value is List && value.isNotEmpty) return value.first.toString();
+          if (value is String && value.isNotEmpty) return value;
+        }
+      }
+    } on FormatException {
+      // Use the HTTP status when the server does not return JSON.
+    }
+    return null;
   }
 }
