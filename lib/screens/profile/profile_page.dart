@@ -362,22 +362,6 @@ class _IdentityCard extends StatelessWidget {
             style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.infoTint,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Text(
-              'Warga UI terverifikasi',
-              style: TextStyle(
-                color: AppColors.info,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
           const Wrap(
             spacing: 20,
             runSpacing: 6,
@@ -445,17 +429,6 @@ class _ProfileLabel extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
-      );
-}
-
-class _ReadOnlyField extends StatelessWidget {
-  const _ReadOnlyField({required this.value});
-
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => _FieldContainer(
-        child: Text(value, style: const TextStyle(color: AppColors.inkSoft, fontSize: 14)),
       );
 }
 
