@@ -204,8 +204,22 @@ class _ProfilePageState extends State<ProfilePage> {
                               try {
                                 if (authState.isAuthenticated) {
                                   await authState.signOut();
-                                } else if (await ensureLoggedIn(context) && mounted) {
-                                  _showMessage('Berhasil masuk.');
+                                  if (!mounted) return;
+                                  final loggedIn = await ensureLoggedIn(context);
+                                  if (!mounted) return;
+                                  if (loggedIn) {
+                                    _showMessage('Berhasil masuk.');
+                                  } else {
+                                    widget.onBack?.call();
+                                  }
+                                } else {
+                                  final loggedIn = await ensureLoggedIn(context);
+                                  if (!mounted) return;
+                                  if (loggedIn) {
+                                    _showMessage('Berhasil masuk.');
+                                  } else {
+                                    widget.onBack?.call();
+                                  }
                                 }
                               } on AuthException catch (error) {
                                 if (mounted) _showMessage(error.message);
