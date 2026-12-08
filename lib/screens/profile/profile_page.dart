@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
+import '../../services/review_report_api.dart';
 import '../../theme.dart';
 import '../../widgets/auth_guard.dart';
 import '../katalog/my_items_page.dart';
+import '../review_report/review_report_page.dart';
 
 /// Profile screen matching the current mobile design mockup.
 /// The profile fields still use sample values and are not saved to the API.
@@ -17,12 +19,14 @@ class ProfilePage extends StatefulWidget {
     this.onTransactions,
     this.api,
     this.chatApi,
+    this.reviewApi,
   });
 
   final VoidCallback? onBack;
   final VoidCallback? onTransactions;
   final KatalogApi? api;
   final ChatApi? chatApi;
+  final ReviewReportApi? reviewApi;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -54,6 +58,17 @@ class _ProfilePageState extends State<ProfilePage> {
     final chatApi = widget.chatApi ?? ChatApi(tokenProvider: () => authState.token);
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => MyItemsPage(api: api, chatApi: chatApi)),
+    );
+  }
+
+  Future<void> _openReviewsAndReports() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final authState = context.read<AuthState>();
+    final api =
+        widget.reviewApi ??
+        ReviewReportApi(tokenProvider: () => authState.token);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ReviewReportPage(api: api)),
     );
   }
 
@@ -109,6 +124,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     _OutlineAction(
                       label: 'Riwayat transaksi',
                       onPressed: widget.onTransactions,
+                    ),
+                    const SizedBox(height: 16),
+                    _OutlineAction(
+                      label: 'Ulasan & laporan',
+                      onPressed: _openReviewsAndReports,
                     ),
                     const SizedBox(height: 18),
                     const Text(
