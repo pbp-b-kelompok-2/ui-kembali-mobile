@@ -22,6 +22,7 @@ class Transaction {
   bool get isRequester => role == 'requester';
   bool get isOwner => role == 'owner';
   bool get isPending => status == 'PENDING';
+  bool get isAccepted => status == 'DITERIMA';
   bool get isOpen => status == 'PENDING' || status == 'DITERIMA';
 
   String get statusLabel => switch (status) {

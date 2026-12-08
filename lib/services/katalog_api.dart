@@ -279,7 +279,22 @@ class KatalogApi {
     required String id,
     required bool accept,
   }) async {
-    final action = accept ? 'terima' : 'tolak';
+    await _sendRequestAction(id, accept ? 'terima' : 'tolak');
+  }
+
+  /// The requester cancels a waiting or accepted request.
+  Future<void> cancelRequest(String id) async {
+    await _sendRequestAction(id, 'batal');
+  }
+
+  /// The owner marks an accepted request as handed over.
+  Future<void> completeRequest(String id) async {
+    await _sendRequestAction(id, 'selesai');
+  }
+
+  /// `POST /api/v1/transactions/<id>/<action>/` for terima, tolak, batal,
+  /// and selesai.
+  Future<void> _sendRequestAction(String id, String action) async {
     try {
       final response = await _client.post(
         _uri('/api/v1/transactions/$id/$action/'),
