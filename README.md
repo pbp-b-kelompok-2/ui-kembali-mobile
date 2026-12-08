@@ -68,6 +68,59 @@ Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok
 
 Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada proyek web UIKembali. Penyesuaian dapat dilakukan mengikuti kebutuhan integrasi dan perkembangan implementasi Flutter.
 
+### Modul 2 — Posting & Katalog Barang
+
+**Penanggung jawab:** Owen Viriya Chandra
+
+**Layar:** `CatalogPage`, `ItemDetailPage`, `CreateItemPage`, `MyItemsPage`, `TransactionHistoryPage` (`lib/screens/katalog/`, `lib/screens/transactions/`)
+
+**Model dan service:** `Item`, `CatalogFilter`, `Transaction` (`lib/models/`), `KatalogApi` (`lib/services/katalog_api.dart`)
+
+**Web service:** Django REST Framework `/api/v1/` pada repository web (lihat [Endpoint modul Katalog](#endpoint-django-rest-framework-modul-katalog))
+
+#### Fitur
+
+- Katalog barang dengan pencarian langsung (debounce), filter kategori, kondisi, jenis penawaran, lokasi, dan rentang harga, pengurutan, tarik untuk memuat ulang, dan infinite scroll yang memuat halaman berikutnya dari server.
+- Detail barang dengan foto, harga atau label gratis, kondisi, lokasi temu, dan kontak pemilik. Dari halaman ini pengguna dapat mengajukan adopsi atau pembelian dan membuka chat dengan pemilik.
+- Form pasang barang (`Form` + `validator`) dengan pilihan foto dari galeri, kategori, kondisi, jenis penawaran, dan harga yang wajib diisi hanya untuk barang dijual. Form yang sama dipakai untuk mengubah barang dengan data yang sudah terisi.
+- Halaman "Barang saya" untuk melihat, mengubah, dan menghapus barang milik sendiri dengan dialog konfirmasi.
+- Riwayat transaksi dengan filter adopsi atau jual. Tombol aksi muncul sesuai peran dan status permintaan:
+
+| Peran | Status permintaan | Tombol | Endpoint | Hasil |
+|---|---|---|---|---|
+| Pemilik | Menunggu balasan | **Terima** / **Tolak** | `terima/`, `tolak/` | Diterima (permintaan lain ditolak otomatis) atau Ditolak |
+| Pemilik | Menunggu temu | **Tandai selesai** | `selesai/` | Permintaan dan barang menjadi Selesai |
+| Pengaju | Menunggu balasan atau Menunggu temu | **Batalkan permintaan** | `batal/` | Dibatalkan, barang kembali tersedia |
+| Semua | Selesai, Ditolak, Dibatalkan | — | — | Hanya "Lihat detail transaksi" |
+
+Setiap aksi yang mengubah data menampilkan dialog konfirmasi, mengirim request, memuat ulang daftar, lalu menampilkan `SnackBar` berisi hasilnya.
+
+#### Keamanan
+
+- Aksi yang memerlukan akun (ajukan, pasang barang, barang saya, riwayat transaksi) memanggil `ensureLoggedIn(context)` terlebih dahulu. `KatalogApi` mengirim token dari `AuthState` sebagai header `Authorization: Token <key>`.
+- Pemeriksaan hak akses dilakukan di server. Tombol di aplikasi hanya disembunyikan untuk kenyamanan, sedangkan backend tetap menolak aksi oleh pengguna yang bukan pemilik atau pengaju.
+- `KatalogApi` mengubah kode status menjadi `ApiException` yang mudah dibaca: 401 atau 403 tanpa token meminta pengguna masuk, 403 dengan token menampilkan pesan dari server, dan 404 pada aksi permintaan menjelaskan bahwa permintaan sudah diproses.
+- Pengunjung yang belum masuk tidak menerima kontak pemilik, dan koordinat lokasi dibulatkan oleh server.
+
+#### Pengujian
+
+Test memakai `MockClient` dari `package:http/testing.dart`, sehingga tidak memerlukan server. Cakupannya meliputi request `KatalogApi` (PATCH, multipart foto, DELETE, terima/tolak/batal/selesai, penanganan 401/403/404) serta widget test untuk form edit, hapus barang, dan tombol aksi pada riwayat transaksi.
+
+```bash
+flutter test test/katalog_manage_test.dart   # modul katalog
+flutter test                                 # seluruh aplikasi
+flutter analyze
+```
+
+Endpoint `/api/v1/` diuji di repository web dengan `python manage.py test katalog --exclude-tag=functional`.
+
+#### AI Disclosure
+
+- **Tool:** Claude Code (Anthropic).
+- **Penggunaan:** membantu menyusun service `KatalogApi`, layar katalog dan riwayat transaksi, widget test berbasis `MockClient`, serta endpoint DRF pasangannya di repository web.
+- **Perbaikan manual:** gaya kode disesuaikan dengan Tutorial 7–10 PBP (`StatefulWidget` + `setState`, `FutureBuilder`, `Form`/`validator`, Provider, service API terpisah), lalu hasilnya ditinjau dan diuji dengan `flutter test`.
+- **Keterbatasan:** aturan status transaksi mengikuti aplikasi web, sehingga perubahan aturan perlu dilakukan di backend terlebih dahulu.
+
 ## Peran Pengguna
 
 UIKembali memiliki satu jenis akun utama, yaitu pengguna yang masuk menggunakan akun Universitas Indonesia. Pengguna yang sama dapat menjalankan peran berbeda sesuai aktivitasnya.
@@ -83,7 +136,7 @@ Pengguna sebagai pemilik/penjual dapat:
 - Membuat posting barang yang ingin diberikan atau dijual.
 - Mengubah dan menghapus posting miliknya.
 - Menentukan jenis penawaran, yaitu adopsi gratis atau penjualan dengan harga tertentu.
-- Melihat, menerima, atau menolak permintaan transaksi.
+- Melihat, menerima, atau menolak permintaan transaksi, lalu menandainya selesai setelah barang diserahkan.
 - Berkomunikasi dengan calon pengadopsi atau pembeli melalui chat.
 - Melihat ulasan yang diterima setelah transaksi.
 
@@ -93,7 +146,7 @@ Pengguna sebagai pengadopsi/pembeli dapat:
 
 - Melihat, mencari, dan memfilter katalog barang.
 - Melihat detail barang dan informasi lokasi.
-- Mengajukan adopsi gratis atau pembelian.
+- Mengajukan adopsi gratis atau pembelian, serta membatalkan pengajuan yang masih berjalan.
 - Berkomunikasi dengan pemilik barang melalui chat.
 - Memberikan ulasan dan rating setelah transaksi selesai.
 - Melaporkan barang atau pengguna yang bermasalah.
@@ -117,7 +170,9 @@ Aplikasi mobile Flutter menggunakan web service dari aplikasi web UIKembali yang
 
 ### Endpoint Django REST Framework (modul Katalog)
 
-Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKembali (branch `feat/katalog-drf`, prefix `/api/v1/`). Respons daftar memakai amplop `{count, page, num_pages, results}`.
+Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKembali (branch `dev`, prefix `/api/v1/`). Respons daftar memakai amplop `{count, page, num_pages, results}`.
+
+> **Deployment:** endpoint `/api/v1/` sudah ada di branch `dev` repository web, tetapi server PWS baru memakainya setelah `dev` digabung ke `main` dan di-deploy ulang. Sebelum itu, jalankan aplikasi dengan server Django lokal: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
@@ -130,8 +185,10 @@ Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKem
 | `GET` | `/api/v1/transactions/` | Riwayat transaksi (sebagai peminta atau pemilik). Filter: `type`, `page`. | Pengguna login |
 | `POST` | `/api/v1/transactions/<uuid>/terima/` | Menerima permintaan masuk; permintaan pending lain untuk barang yang sama ditolak otomatis. | Pemilik barang |
 | `POST` | `/api/v1/transactions/<uuid>/tolak/` | Menolak satu permintaan masuk. | Pemilik barang |
+| `POST` | `/api/v1/transactions/<uuid>/selesai/` | Menandai permintaan yang sudah diterima sebagai selesai; barang ikut menjadi Selesai. | Pemilik barang |
+| `POST` | `/api/v1/transactions/<uuid>/batal/` | Membatalkan permintaan yang masih menunggu atau sudah diterima; barang kembali tersedia. | Pengaju |
 
-Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibulatkan sekitar 100 m. Aksi katalog yang memerlukan akun dilindungi dengan `ensureLoggedIn`; `KatalogApi` mengambil token dari `AuthState` melalui Provider dan mengirimkannya sebagai `Authorization: Token <key>`. Endpoint keputusan permintaan mengikuti API backend PR [#57](https://github.com/pbp-b-kelompok-2/ui-kembali/pull/57), yang bertumpu pada konfigurasi token di backend PR #56.
+Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibulatkan sekitar 100 m. Aksi katalog yang memerlukan akun dilindungi dengan `ensureLoggedIn`; `KatalogApi` mengambil token dari `AuthState` melalui Provider dan mengirimkannya sebagai `Authorization: Token <key>`. Endpoint aksi permintaan berasal dari backend PR [#57](https://github.com/pbp-b-kelompok-2/ui-kembali/pull/57) (terima/tolak) dan [#58](https://github.com/pbp-b-kelompok-2/ui-kembali/pull/58) (selesai/batal), yang bertumpu pada konfigurasi token di backend PR #56.
 
 ### Endpoint Django REST Framework (modul Forum)
 

@@ -148,46 +148,93 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     }
   }
 
+  /// Owner: accept or reject a waiting request.
   Future<void> _respondToRequest(
     Transaction row, {
     required bool accept,
   }) async {
+    final confirmed = await _confirm(
+      title: accept ? 'Terima permintaan?' : 'Tolak permintaan?',
+      message: accept
+          ? 'Permintaan lain untuk barang ini akan ditolak otomatis.'
+          : 'Permintaan dari ${row.counterpart} akan ditolak.',
+      confirmLabel: accept ? 'Terima' : 'Tolak',
+    );
+    if (!confirmed) return;
+    await _runRequestAction(
+      () => _api.respondToRequest(id: row.id, accept: accept),
+      successMessage: accept ? 'Permintaan diterima.' : 'Permintaan ditolak.',
+    );
+  }
+
+  /// Owner: the item was handed over, so the transaction is finished.
+  Future<void> _completeRequest(Transaction row) async {
+    final confirmed = await _confirm(
+      title: 'Tandai selesai?',
+      message: 'Pastikan barang sudah diserahkan ke ${row.counterpart}.',
+      confirmLabel: 'Selesai',
+    );
+    if (!confirmed) return;
+    await _runRequestAction(
+      () => _api.completeRequest(row.id),
+      successMessage: 'Transaksi selesai.',
+    );
+  }
+
+  /// Requester: withdraw a waiting or accepted request.
+  Future<void> _cancelRequest(Transaction row) async {
+    final confirmed = await _confirm(
+      title: 'Batalkan permintaan?',
+      message: row.isPending
+          ? 'Pemilik tidak perlu membalas permintaan ini lagi.'
+          : 'Barang akan tersedia lagi untuk orang lain.',
+      confirmLabel: 'Batalkan',
+    );
+    if (!confirmed) return;
+    await _runRequestAction(
+      () => _api.cancelRequest(row.id),
+      successMessage: 'Permintaan dibatalkan.',
+    );
+  }
+
+  /// Shows a yes/no dialog and returns true only when the user confirms.
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(accept ? 'Terima permintaan?' : 'Tolak permintaan?'),
-        content: Text(
-          accept
-              ? 'Permintaan lain untuk barang ini akan ditolak otomatis.'
-              : 'Permintaan dari ${row.counterpart} akan ditolak.',
-        ),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
+            child: const Text('Kembali'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(accept ? 'Terima' : 'Tolak'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    return confirmed == true && mounted;
+  }
 
+  /// Calls the API, reloads the list, and tells the user what happened.
+  Future<void> _runRequestAction(
+    Future<void> Function() action, {
+    required String successMessage,
+  }) async {
     try {
-      await _api.respondToRequest(id: row.id, accept: accept);
+      await action();
       if (!mounted) return;
       _load(reset: true);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              accept ? 'Permintaan diterima.' : 'Permintaan ditolak.',
-            ),
-          ),
-        );
+        ..showSnackBar(SnackBar(content: Text(successMessage)));
     } on ApiException catch (error) {
       if (!mounted) return;
       // 404: the request was already decided elsewhere, so refresh the list.
@@ -341,6 +388,12 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           onReject: row.isOwner && row.isPending
               ? () => _respondToRequest(row, accept: false)
               : null,
+          onComplete: row.isOwner && row.isAccepted
+              ? () => _completeRequest(row)
+              : null,
+          onCancel: row.isRequester && row.isOpen
+              ? () => _cancelRequest(row)
+              : null,
         ),
       if (_loading)
         const Padding(
@@ -357,12 +410,17 @@ class _TransactionCard extends StatelessWidget {
     required this.onAction,
     this.onAccept,
     this.onReject,
+    this.onComplete,
+    this.onCancel,
   });
 
   final Transaction row;
   final VoidCallback onAction;
+  // A null callback means "hide this button" for the current row.
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
+  final VoidCallback? onComplete;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -427,6 +485,28 @@ class _TransactionCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (onComplete != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onComplete,
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('Tandai selesai'),
+                ),
+              ),
+            ],
+            if (onCancel != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: onCancel,
+                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  child: const Text('Batalkan permintaan'),
+                ),
               ),
             ],
           ],
