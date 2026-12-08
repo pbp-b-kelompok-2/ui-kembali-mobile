@@ -198,6 +198,21 @@ void main() {
         ),
       );
     });
+
+    test('cancel and complete call batal/ and selesai/', () async {
+      final server = _FakeServer(
+        (_) => _json(_requestJson(id: 'r1', role: 'requester')),
+      );
+      final api = server.api();
+
+      await api.cancelRequest('r1');
+      await api.completeRequest('r1');
+
+      expect(server.requests[0].method, 'POST');
+      expect(server.requests[0].url.path, '/api/v1/transactions/r1/batal/');
+      expect(server.requests[1].url.path, '/api/v1/transactions/r1/selesai/');
+      expect(server.requests[1].headers['Authorization'], 'Token test-token');
+    });
   });
 
   group('KatalogApi: 401/403 handling', () {
@@ -314,6 +329,82 @@ void main() {
       final posts = server.requests.where((r) => r.method == 'POST');
       expect(posts.single.url.path, '/api/v1/transactions/r1/terima/');
       expect(find.text('Permintaan diterima.'), findsOneWidget);
+    });
+
+    testWidgets('owner marks an accepted request as finished', (tester) async {
+      _phone(tester);
+      final server = _FakeServer((request) {
+        if (request.method == 'POST') {
+          return _json(
+            _requestJson(id: 'r1', role: 'owner', status: 'SELESAI'),
+          );
+        }
+        return _json(
+          _page([_requestJson(id: 'r1', role: 'owner', status: 'DITERIMA')]),
+        );
+      });
+
+      await tester.pumpWidget(_app(TransactionHistoryPage(api: server.api())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tandai selesai'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pastikan barang sudah diserahkan ke bagas.'), findsOne);
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+
+      final posts = server.requests.where((r) => r.method == 'POST');
+      expect(posts.single.url.path, '/api/v1/transactions/r1/selesai/');
+      expect(find.text('Transaksi selesai.'), findsOneWidget);
+    });
+
+    testWidgets('requester cancels a waiting request', (tester) async {
+      _phone(tester);
+      final server = _FakeServer((request) {
+        if (request.method == 'POST') {
+          return _json(
+            _requestJson(id: 'r2', role: 'requester', status: 'DIBATALKAN'),
+          );
+        }
+        return _json(_page([_requestJson(id: 'r2', role: 'requester')]));
+      });
+
+      await tester.pumpWidget(_app(TransactionHistoryPage(api: server.api())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Batalkan permintaan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Batalkan permintaan?'), findsOneWidget);
+      await tester.tap(find.text('Batalkan'));
+      await tester.pumpAndSettle();
+
+      final posts = server.requests.where((r) => r.method == 'POST');
+      expect(posts.single.url.path, '/api/v1/transactions/r2/batal/');
+      expect(find.text('Permintaan dibatalkan.'), findsOneWidget);
+    });
+
+    testWidgets('finished requests show no action buttons', (tester) async {
+      _phone(tester);
+      final server = _FakeServer(
+        (_) => _json(
+          _page([
+            _requestJson(id: 'r1', role: 'owner', status: 'SELESAI'),
+            _requestJson(id: 'r2', role: 'requester', status: 'DITOLAK'),
+            _requestJson(id: 'r3', role: 'requester', status: 'DIBATALKAN'),
+          ]),
+        ),
+      );
+
+      await tester.pumpWidget(_app(TransactionHistoryPage(api: server.api())));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lihat detail transaksi'), findsNWidgets(3));
+      for (final label in [
+        'Terima',
+        'Tolak',
+        'Tandai selesai',
+        'Batalkan permintaan',
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
     });
   });
 }
