@@ -40,6 +40,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _loadedToken;
   String? _profileError;
   bool _isLoadingProfile = false;
+  bool _isSavingProfile = false;
 
   @override
   void didChangeDependencies() {
@@ -86,6 +87,41 @@ class _ProfilePageState extends State<ProfilePage> {
         _profileError = 'Profil tidak bisa dimuat.';
         _isLoadingProfile = false;
       });
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    if (_isSavingProfile || !await ensureLoggedIn(context) || !mounted) return;
+
+    final authState = context.read<AuthState>();
+    setState(() => _isSavingProfile = true);
+    try {
+      final api = widget.profileApi ??
+          ProfileApi(tokenProvider: () => authState.token);
+      final profile = await api.editProfile(
+        namaPanggilan: _nickname.text.trim(),
+        noHp: _phone.text.trim(),
+        titikFavorit: _meetingPoint.text.trim(),
+        bio: _bio.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _nickname.text = profile.namaPanggilan;
+        _phone.text = profile.noHp;
+        _meetingPoint.text = profile.titikFavorit;
+        _bio.text = profile.bio;
+        _isSavingProfile = false;
+      });
+      _showMessage('Perubahan profil berhasil disimpan.');
+    } on ProfileApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _isSavingProfile = false);
+      _showMessage(error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSavingProfile = false);
+      _showMessage('Profil tidak bisa disimpan.');
     }
   }
 
@@ -201,22 +237,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       'Nama dan fakultas disinkronkan dari UI SSO.',
                       style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
                     ),
-                    const SizedBox(height: 18),
-                    const _ProfileLabel('Nama lengkap'),
-                    const SizedBox(height: 8),
-                    _ReadOnlyField(value: _profile?.nama ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Nama panggilan'),
                     const SizedBox(height: 8),
                     _EditableField(controller: _nickname),
-                    const SizedBox(height: 24),
-                    const _ProfileLabel('Program studi'),
-                    const SizedBox(height: 8),
-                    _ReadOnlyField(value: _profile?.faculty ?? '—'),
-                    const SizedBox(height: 24),
-                    const _ProfileLabel('Angkatan'),
-                    const SizedBox(height: 8),
-                    _ReadOnlyField(value: _profile?.angkatan ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Nomor WhatsApp'),
                     const SizedBox(height: 8),
@@ -249,10 +273,10 @@ class _ProfilePageState extends State<ProfilePage> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
-                      onPressed: () => _showMessage(
-                        'Perubahan profil akan tersimpan setelah API tersedia.',
+                      onPressed: _isSavingProfile ? null : _saveProfile,
+                      child: Text(
+                        _isSavingProfile ? 'Menyimpan...' : 'Simpan perubahan',
                       ),
-                      child: const Text('Simpan perubahan'),
                     ),
                   ],
                 ),

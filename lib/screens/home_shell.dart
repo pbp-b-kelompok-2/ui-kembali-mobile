@@ -59,11 +59,9 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _openProfile() async {
-    bool isLoggedIn = !await ensureLoggedIn(context);
-    if (isLoggedIn || !mounted) return;
-    if(isLoggedIn){
-      setState(() => _index = _profil);
-    }
+    final isLoggedIn = await ensureLoggedIn(context);
+    if (!isLoggedIn || !mounted) return;
+    setState(() => _index = _profil);
   }
 
   Future<void> _selectDestination(int value) async {
