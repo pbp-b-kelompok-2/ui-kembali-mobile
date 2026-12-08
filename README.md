@@ -4,7 +4,7 @@ UIKembali Mobile adalah aplikasi mobile berbasis **Flutter** yang menjadi pendam
 
 Aplikasi mobile dirancang untuk terintegrasi dengan web service Django dari proyek web UIKembali, sehingga data yang digunakan pada aplikasi mobile terhubung dengan data pada aplikasi web.
 
-> **Status:** aplikasi Flutter memiliki navigasi 5 tab, katalog, chat, forum, dan profil. Alur masuk UI SSO untuk mobile sudah tersedia dengan PKCE, token DRF, `AuthState`, serta route guard. Beberapa layanan backend dan data profil masih memerlukan integrasi atau deployment lanjutan; lihat catatan pada bagian masing-masing.
+> **Status:** aplikasi Flutter memiliki navigasi 5 tab, katalog, chat, forum, profil, serta ulasan dan laporan. Alur masuk UI SSO untuk mobile sudah tersedia dengan PKCE, token DRF, `AuthState`, serta route guard. Beberapa layanan backend dan data profil masih memerlukan integrasi atau deployment lanjutan; lihat catatan pada bagian masing-masing.
 
 ## Menjalankan Aplikasi
 
@@ -24,10 +24,10 @@ Struktur kode utama:
 ```text
 lib/
 ├── main.dart, theme.dart, config.dart   # entry point, token desain (font Inter), alamat API
-├── screens/                             # home_page, katalog/, forum/, transactions/, chat/, profile/, home_shell (bottom nav)
-├── models/                              # Item, Transaction, Chat, CatalogFilter, ForumPost, ForumComment
-├── services/                            # AuthState/AuthApi, KatalogApi, ChatApi, ForumApi
-└── widgets/item_card.dart               # kartu barang yang dipakai ulang
+├── screens/                             # home_page, katalog/, forum/, transactions/, chat/, profile/, review_report/, home_shell (bottom nav)
+├── models/                              # Item, Transaction, Chat, CatalogFilter, ForumPost, ForumComment, Review, Report
+├── services/                            # AuthState/AuthApi, KatalogApi, ChatApi, ForumApi, ReviewReportApi
+└── widgets/                             # item_card (kartu barang), rating_stars (bintang rating dan pemilih rating)
 ```
 
 ## Repository Proyek
@@ -120,6 +120,55 @@ Endpoint `/api/v1/` diuji di repository web dengan `python manage.py test katalo
 - **Penggunaan:** membantu menyusun service `KatalogApi`, layar katalog dan riwayat transaksi, widget test berbasis `MockClient`, serta endpoint DRF pasangannya di repository web.
 - **Perbaikan manual:** gaya kode disesuaikan dengan Tutorial 7–10 PBP (`StatefulWidget` + `setState`, `FutureBuilder`, `Form`/`validator`, Provider, service API terpisah), lalu hasilnya ditinjau dan diuji dengan `flutter test`.
 - **Keterbatasan:** aturan status transaksi mengikuti aplikasi web, sehingga perubahan aturan perlu dilakukan di backend terlebih dahulu.
+
+### Modul 5 — Review & Report
+
+**Penanggung jawab:** Muhammad Rifky Padjri
+
+**Layar:** `ReviewReportPage`, `ReviewFormPage`, `ReviewDetailPage`, `UserReviewsPage`, `ReportFormPage`, `ReportDetailPage` (`lib/screens/review_report/`)
+
+**Model dan service:** `Review`, `ReviewPage`, `RatingSummary`, `Report`, `ReportPage`, `ReportTarget` (`lib/models/review.dart`, `lib/models/report.dart`), `ReviewReportApi` (`lib/services/review_report_api.dart`)
+
+**Web service:** Django REST Framework `/api/v1/review-report/` pada repository web (lihat [Endpoint modul Review & Report](#endpoint-django-rest-framework-modul-review--report))
+
+#### Fitur
+
+- Halaman **Ulasan & laporan** (dari Profil atau ikon bintang di Riwayat transaksi) dengan tiga tab, mengikuti navigasi sekunder versi web:
+  - **Transaksi**: riwayat transaksi dari `transactions/`. Tombol **Beri ulasan** hanya muncul bila server mengirim `can_review` (pengaju, status Selesai, belum diulas); transaksi yang sudah diulas menampilkan **Lihat ulasan**.
+  - **Ulasan saya**: ulasan yang ditulis sendiri, dengan filter rating 1–5 dan jenis transaksi (adopsi/pembelian).
+  - **Laporan saya**: laporan privat milik sendiri dengan filter status.
+- Form ulasan (`Form` + `validator`) dengan pemilih bintang 1–5 dan komentar 10–1.000 karakter. Form yang sama dipakai untuk mengedit ulasan.
+- Detail ulasan: penulis dapat mengedit atau menghapus ulasan (dengan dialog konfirmasi). Dari sini pengguna dapat membuka semua ulasan penjual atau melaporkan penjual.
+- Halaman ulasan pengguna (publik) berisi rata-rata rating, jumlah ulasan, daftar ulasan, filter, dan infinite scroll. Kondisi kosong menampilkan **Belum ada ulasan**.
+- Form laporan untuk **barang** atau **pengguna** (tepat satu target) dengan kategori sesuai web (Penipuan, Barang terlarang, Deskripsi menyesatkan, Pelecehan, Spam, Lainnya) dan deskripsi 20–2.000 karakter.
+- Detail laporan dengan progres penanganan **PENDING → IN_REVIEW → RESOLVED / REJECTED**, tanggal pemeriksaan, dan hasil penanganan untuk pelapor. Edit dan hapus hanya tersedia selama laporan masih menunggu pemeriksaan (`can_edit`).
+- Integrasi dengan modul lain:
+
+| Tempat | Aksi |
+|---|---|
+| Profil | Tombol **Ulasan & laporan** (meminta login terlebih dahulu). |
+| Riwayat transaksi | Tombol **Beri ulasan** untuk pengaju pada transaksi Selesai, dan ikon bintang menuju halaman Ulasan & laporan. |
+| Detail barang | **Laporkan barang** untuk pengguna yang bukan pemilik. **Laporkan pemilik** dan **Lihat ulasan pemilik** muncul bila API barang mengirim `owner_id`. |
+
+#### Keamanan
+
+- Aturan bisnis tetap diperiksa di server (`review_report/services.py`): hanya pengaju transaksi Selesai yang dapat mengulas, satu ulasan per transaksi, tidak boleh melaporkan diri atau barang sendiri, satu laporan aktif per target, dan maksimal lima laporan per jam. Aplikasi hanya menyembunyikan tombol untuk kenyamanan.
+- `ReviewReportApi` mengirim token dari `AuthState` sebagai `Authorization: Token <key>` dan mengubah respons menjadi `ApiException`: 401/403 tanpa token meminta login, 403 dengan token serta 400/409 menampilkan pesan dari server (misalnya "Transaksi ini sudah diulas"), dan 404 menampilkan pesan yang sesuai.
+- Laporan bersifat privat. `internal_notes` tidak pernah dikirim ke aplikasi, dan halaman laporan hanya menampilkan `public_result`.
+
+#### Pengujian
+
+`test/review_report_test.dart` memakai `MockClient`, sehingga tidak memerlukan server. Cakupannya meliputi parsing model, request `ReviewReportApi` (query filter, body JSON, satu target laporan, PATCH/DELETE 204, penanganan 400/403/409), validasi form ulasan dan laporan, tab Ulasan & laporan, ringkasan rating penjual, hapus laporan PENDING, laporan yang sudah ditangani bersifat baca saja, serta tombol integrasi di Riwayat transaksi dan Detail barang.
+
+```bash
+flutter test test/review_report_test.dart   # modul review & report
+```
+
+#### AI Disclosure
+
+- **Tool:** Claude Code (Anthropic).
+- **Penggunaan:** membantu menyusun model, service `ReviewReportApi`, layar Ulasan & laporan, serta widget test berbasis `MockClient` berdasarkan endpoint DRF modul `review_report` di repository web.
+- **Perbaikan manual:** gaya kode disesuaikan dengan modul lain di repository ini (`StatefulWidget` + `setState`, `FutureBuilder`, `Form`/`validator`, Provider, service API terpisah), lalu ditinjau dan diuji dengan `flutter analyze` dan `flutter test`.
 
 ## Peran Pengguna
 
@@ -222,6 +271,25 @@ Endpoint berikut berasal dari modul Chat pada repository web. Seluruh rute memer
 Mobile menampilkan inbox dari tombol **Pesan** pada Riwayat transaksi, membuka chat dari detail barang atau transaksi, dan memperbarui pesan aktif setiap 3 detik. Tampilan percakapan mengikuti referensi Figma UIKembali dan gambar chat mobile: ringkasan barang, bubble pesan, status baca, serta area untuk menulis dan mengirim pesan. Status transaksi dan konfirmasi serah terima tidak disediakan oleh endpoint chat, sehingga tetap mengikuti modul transaksi dan tidak ditiru sebagai aksi chat.
 
 Integrasi chat memakai token dari `AuthState` melalui `ChatApi`. Endpoint chat yang memerlukan login harus menerima `TokenAuthentication` dari backend. Alur masuk mobile sudah tersedia, tetapi ketersediaan fitur tetap bergantung pada konfigurasi dan deployment endpoint backend.
+
+### Endpoint Django REST Framework (modul Review & Report)
+
+Endpoint berikut berasal dari `review_report/api_urls.py` pada repository web (branch `dev`, prefix `/api/v1/review-report/`). Daftar memakai amplop `{count, page, num_pages, results}` dengan 10 data per halaman. Aturan bisnis memakai `review_report/services.py` yang sama dengan halaman web.
+
+| Method | Endpoint | Kegunaan | Akses |
+|---|---|---|---|
+| `GET` | `meta/` | Pilihan kategori/status laporan, jenis transaksi, rating. | Publik |
+| `GET` | `transactions/` | Riwayat transaksi beserta `review_id` dan `can_review`. | Login |
+| `POST` | `transactions/<uuid>/review/` | Membuat ulasan (`rating`, `comment`). | Pengaju transaksi Selesai |
+| `GET` | `reviews/mine/` | Ulasan saya. Filter `rating`, `transaction_type`. | Login |
+| `GET` | `reviews/<uuid>/` | Detail ulasan. | Publik |
+| `PATCH`/`DELETE` | `reviews/<uuid>/` | Mengubah / menghapus ulasan. | Penulis |
+| `GET` | `users/<id>/reviews/` | Ulasan yang diterima pengguna, plus `owner` dan `summary` (`average`, `count`). | Publik |
+| `GET`/`POST` | `reports/` | Laporan saya (filter `status`, `category`) / membuat laporan dengan tepat satu `target_item` atau `target_user`. | Login |
+| `GET` | `reports/<uuid>/` | Detail laporan privat. | Pelapor atau moderator |
+| `PATCH`/`DELETE` | `reports/<uuid>/` | Mengubah / menghapus laporan. | Pelapor, status PENDING |
+
+> **Catatan backend:** pada branch `dev`, view API `review_report` masih memakai `SessionAuthentication` saja (`AUTH = [SessionAuthentication]` di `api_views.py`). Agar aplikasi mobile dapat memakai token SSO seperti modul katalog, backend perlu menambahkan `TokenAuthentication` ke daftar tersebut. Selain itu, tombol **Laporkan pemilik** dan **Lihat ulasan pemilik** di Detail barang baru muncul setelah `ItemSerializer` mengirim `owner_id`.
 
 Contoh penggunaan dengan alamat PWS:
 
