@@ -26,7 +26,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   bool _isRequesting = false;
   bool _requestSent = false;
 
-  void _retry() => setState(() => _future = _api.fetchItem(widget.item.id));
+  void _retry() {
+    setState(() {
+      _future = _api.fetchItem(widget.item.id);
+    });
+  }
 
   Future<void> _requestItem() async {
     if (!await ensureLoggedIn(context) || !mounted) return;

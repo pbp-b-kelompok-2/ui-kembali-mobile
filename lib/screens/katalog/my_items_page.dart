@@ -24,7 +24,9 @@ class _MyItemsPageState extends State<MyItemsPage> {
 
   Future<void> _refresh() async {
     final future = widget.api.fetchMyItems();
-    setState(() => _future = future);
+    setState(() {
+      _future = future;
+    });
     await future.then((_) {}, onError: (_) {});
   }
 
@@ -40,7 +42,12 @@ class _MyItemsPageState extends State<MyItemsPage> {
     );
   }
 
-  void _retry() => setState(() => _future = widget.api.fetchMyItems());
+  // A block body: setState's callback must not return the Future.
+  void _retry() {
+    setState(() {
+      _future = widget.api.fetchMyItems();
+    });
+  }
 
   Future<void> _editItem(Item item) async {
     final updatedItem = await Navigator.of(context).push<Item>(

@@ -190,6 +190,8 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
         );
     } on ApiException catch (error) {
       if (!mounted) return;
+      // 404: the request was already decided elsewhere, so refresh the list.
+      if (error.statusCode == 404) _load(reset: true);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(error.message)));

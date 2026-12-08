@@ -286,7 +286,11 @@ class KatalogApi {
         headers: _headers(hasJsonBody: true),
         body: '{}',
       );
-      _ensureSuccess(response);
+      // The server answers 404 when the request was already decided.
+      _ensureSuccess(
+        response,
+        notFoundMessage: 'Permintaan ini sudah diproses atau tidak ditemukan.',
+      );
     } on ApiException {
       rethrow;
     } on Exception {
@@ -310,19 +314,32 @@ class KatalogApi {
   }
 
   /// Throws [ApiException] when the server response is not successful.
-  void _ensureSuccess(http.Response response) {
+  void _ensureSuccess(
+    http.Response response, {
+    String notFoundMessage = 'Barang tidak ditemukan.',
+  }) {
     final statusCode = response.statusCode;
     if (statusCode >= 200 && statusCode < 300) return;
 
-    if (statusCode == 401 || statusCode == 403) {
+    // 401, or 403 without a token: the user is a guest and must log in.
+    // 403 with a token: logged in, but not allowed (e.g. not the owner).
+    final token = _tokenProvider?.call();
+    final isGuest = token == null || token.isEmpty;
+    if (statusCode == 401 || (statusCode == 403 && isGuest)) {
       throw ApiException(
         'Masuk dulu untuk melanjutkan.',
         statusCode: statusCode,
         needsLogin: true,
       );
     }
+    if (statusCode == 403) {
+      throw ApiException(
+        _serverMessage(response) ?? 'Kamu tidak punya akses untuk aksi ini.',
+        statusCode: statusCode,
+      );
+    }
     if (statusCode == 404) {
-      throw ApiException('Barang tidak ditemukan.', statusCode: statusCode);
+      throw ApiException(notFoundMessage, statusCode: statusCode);
     }
 
     final message =

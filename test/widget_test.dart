@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:ui_kembali_mobile/models/chat.dart';
 import 'package:ui_kembali_mobile/models/catalog_filter.dart';
 import 'package:ui_kembali_mobile/models/item.dart';
@@ -14,6 +15,7 @@ import 'package:ui_kembali_mobile/screens/transactions/transaction_history_page.
 import 'package:ui_kembali_mobile/screens/home_page.dart';
 import 'package:ui_kembali_mobile/screens/home_shell.dart';
 import 'package:ui_kembali_mobile/screens/katalog/catalog_page.dart';
+import 'package:ui_kembali_mobile/services/auth_state.dart';
 import 'package:ui_kembali_mobile/services/chat_api.dart';
 import 'package:ui_kembali_mobile/services/katalog_api.dart';
 import 'package:ui_kembali_mobile/theme.dart';
@@ -36,7 +38,12 @@ class _Recorder {
   }
 }
 
-Widget _app(Widget home) => MaterialApp(theme: buildAppTheme(), home: home);
+/// Same setup as main.dart: AuthState sits above the app. Tests start
+/// logged in, so ensureLoggedIn() does not open the SSO login screen.
+Widget _app(Widget home) => ChangeNotifierProvider(
+  create: (_) => AuthState(initialToken: 'test-token'),
+  child: MaterialApp(theme: buildAppTheme(), home: home),
+);
 
 /// A tall phone screen, so lazily built list items are on screen.
 void _phone(WidgetTester tester) {
@@ -199,6 +206,9 @@ void main() {
     testWidgets('"Terapkan filter" sends the panel values', (tester) async {
       final recorder = _Recorder();
       await tester.pumpWidget(_app(CatalogPage(api: recorder.api([_row()]))));
+      await tester.pumpAndSettle();
+      // The panel is collapsed by default: open it to reach the fields.
+      await tester.tap(find.text('Filter pencarian'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Lokasi'), 'FMIPA');
       await tester.tap(find.text('Terapkan filter'));
@@ -379,6 +389,7 @@ void main() {
   });
 
   testWidgets('shell: nav reaches every tab', (tester) async {
+    _phone(tester);
     await tester.pumpWidget(_app(const HomeShell()));
     // No real server in tests: pages fall into their error state, which is fine here.
     await tester.pump();
@@ -386,6 +397,7 @@ void main() {
       await tester.tap(find.text(label).last);
       await tester.pump();
     }
-    expect(find.text('Dikerjakan oleh Elvis Sestomi'), findsOneWidget);
+    // The Profil tab is open: it links to the user's own catalog items.
+    expect(find.text('Barang saya'), findsOneWidget);
   });
 }
