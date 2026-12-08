@@ -20,16 +20,18 @@ class Transaction {
   final DateTime updatedAt;
 
   bool get isRequester => role == 'requester';
+  bool get isOwner => role == 'owner';
+  bool get isPending => status == 'PENDING';
   bool get isOpen => status == 'PENDING' || status == 'DITERIMA';
 
   String get statusLabel => switch (status) {
-        'PENDING' => 'Menunggu balasan',
-        'DITERIMA' => 'Menunggu temu',
-        'SELESAI' => 'Selesai',
-        'DITOLAK' => 'Ditolak',
-        'DIBATALKAN' => 'Dibatalkan',
-        _ => status,
-      };
+    'PENDING' => 'Menunggu balasan',
+    'DITERIMA' => 'Menunggu temu',
+    'SELESAI' => 'Selesai',
+    'DITOLAK' => 'Ditolak',
+    'DIBATALKAN' => 'Dibatalkan',
+    _ => status,
+  };
 
   /// "Membeli dari Raka · 1 Okt 2026", "Dijual kepada Bagas · 2 Sep 2026", …
   String get summary {
@@ -78,7 +80,21 @@ class TransactionPage {
   }
 }
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
 
 /// "1 Okt 2026"
-String formatDate(DateTime date) => '${date.day} ${_months[date.month - 1]} ${date.year}';
+String formatDate(DateTime date) =>
+    '${date.day} ${_months[date.month - 1]} ${date.year}';

@@ -11,7 +11,12 @@ import '../katalog/item_detail_page.dart';
 
 /// "Riwayat transaksi": every request the user made or received.
 class TransactionHistoryPage extends StatefulWidget {
-  const TransactionHistoryPage({super.key, this.api, this.chatApi, this.onBack});
+  const TransactionHistoryPage({
+    super.key,
+    this.api,
+    this.chatApi,
+    this.onBack,
+  });
 
   final KatalogApi? api;
   final ChatApi? chatApi;
@@ -22,7 +27,11 @@ class TransactionHistoryPage extends StatefulWidget {
 }
 
 class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
-  static const _filters = {'': 'Semua', 'JUAL': 'Pembelian', 'ADOPSI': 'Adopsi'};
+  static const _filters = {
+    '': 'Semua',
+    'JUAL': 'Pembelian',
+    'ADOPSI': 'Adopsi',
+  };
 
   late final KatalogApi _api = widget.api ?? KatalogApi();
   late final ChatApi _chatApi = widget.chatApi ?? ChatApi();
@@ -105,20 +114,85 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
       if (conversation == null) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Percakapan untuk transaksi ini belum tersedia.')));
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Percakapan untuk transaksi ini belum tersedia.'),
+            ),
+          );
         return;
       }
       final activeConversation = conversation;
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ChatConversationPage(conversation: activeConversation, item: row.item, chatApi: _chatApi, katalogApi: _api),
+          builder: (_) => ChatConversationPage(
+            conversation: activeConversation,
+            item: row.item,
+            chatApi: _chatApi,
+            katalogApi: _api,
+          ),
         ),
       );
     } on ApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.needsLogin ? 'Masuk dulu untuk membuka chat.' : error.message)));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              error.needsLogin
+                  ? 'Masuk dulu untuk membuka chat.'
+                  : error.message,
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _respondToRequest(
+    Transaction row, {
+    required bool accept,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(accept ? 'Terima permintaan?' : 'Tolak permintaan?'),
+        content: Text(
+          accept
+              ? 'Permintaan lain untuk barang ini akan ditolak otomatis.'
+              : 'Permintaan dari ${row.counterpart} akan ditolak.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(accept ? 'Terima' : 'Tolak'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _api.respondToRequest(id: row.id, accept: accept);
+      if (!mounted) return;
+      _load(reset: true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              accept ? 'Permintaan diterima.' : 'Permintaan ditolak.',
+            ),
+          ),
+        );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -143,9 +217,23 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: widget.onBack == null ? null : IconButton(icon: const Icon(Icons.chevron_left, size: 30), onPressed: widget.onBack),
-        title: const Text('Riwayat transaksi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-        actions: [IconButton(tooltip: 'Pesan', onPressed: _openInbox, icon: const Icon(Icons.chat_bubble_outline))],
+        leading: widget.onBack == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.chevron_left, size: 30),
+                onPressed: widget.onBack,
+              ),
+        title: const Text(
+          'Riwayat transaksi',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Pesan',
+            onPressed: _openInbox,
+            icon: const Icon(Icons.chat_bubble_outline),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
@@ -155,10 +243,17 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           children: [
             const Text(
               'Perjalanan barangmu',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink),
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
             ),
             const SizedBox(height: 6),
-            const Text('Setiap transaksi menjaga manfaat tetap berputar.', style: TextStyle(color: AppColors.inkSoft, fontSize: 14)),
+            const Text(
+              'Setiap transaksi menjaga manfaat tetap berputar.',
+              style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -171,7 +266,15 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
                           entry.value,
-                          style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, decoration: entry.key == _type ? TextDecoration.underline : null, decorationColor: AppColors.green, decorationThickness: 2),
+                          style: TextStyle(
+                            color: AppColors.green,
+                            fontWeight: FontWeight.w800,
+                            decoration: entry.key == _type
+                                ? TextDecoration.underline
+                                : null,
+                            decorationColor: AppColors.green,
+                            decorationThickness: 2,
+                          ),
                         ),
                       ),
                     ),
@@ -199,11 +302,21 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
       return [
         Padding(
           padding: const EdgeInsets.all(24),
-          child: Center(child: Text(_error!.needsLogin ? 'Masuk dulu untuk melihat riwayat transaksimu.' : _error!.message, textAlign: TextAlign.center)),
+          child: Center(
+            child: Text(
+              _error!.needsLogin
+                  ? 'Masuk dulu untuk melihat riwayat transaksimu.'
+                  : _error!.message,
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
         if (!_error!.needsLogin)
           Center(
-            child: TextButton(onPressed: () => _load(reset: true), child: const Text('Coba lagi')),
+            child: TextButton(
+              onPressed: () => _load(reset: true),
+              child: const Text('Coba lagi'),
+            ),
           ),
       ];
     }
@@ -216,7 +329,17 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
       ];
     }
     return [
-      for (final row in _rows) _TransactionCard(row: row, onAction: () => row.isOpen ? _openChat(row) : _openDetail(row)),
+      for (final row in _rows)
+        _TransactionCard(
+          row: row,
+          onAction: () => row.isOpen ? _openChat(row) : _openDetail(row),
+          onAccept: row.isOwner && row.isPending
+              ? () => _respondToRequest(row, accept: true)
+              : null,
+          onReject: row.isOwner && row.isPending
+              ? () => _respondToRequest(row, accept: false)
+              : null,
+        ),
       if (_loading)
         const Padding(
           padding: EdgeInsets.all(16),
@@ -227,10 +350,17 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
 }
 
 class _TransactionCard extends StatelessWidget {
-  const _TransactionCard({required this.row, required this.onAction});
+  const _TransactionCard({
+    required this.row,
+    required this.onAction,
+    this.onAccept,
+    this.onReject,
+  });
 
   final Transaction row;
   final VoidCallback onAction;
+  final VoidCallback? onAccept;
+  final VoidCallback? onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -256,15 +386,47 @@ class _TransactionCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               row.item.name,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
             ),
             const SizedBox(height: 6),
-            Text(row.summary, style: const TextStyle(color: AppColors.inkSoft, fontSize: 13)),
+            Text(
+              row.summary,
+              style: const TextStyle(color: AppColors.inkSoft, fontSize: 13),
+            ),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(onPressed: onAction, child: Text(row.isOpen ? 'Buka chat transaksi' : 'Lihat detail transaksi')),
+              child: OutlinedButton(
+                onPressed: onAction,
+                child: Text(
+                  row.isOpen ? 'Buka chat transaksi' : 'Lihat detail transaksi',
+                ),
+              ),
             ),
+            if (onAccept != null && onReject != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onReject,
+                      child: const Text('Tolak'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onAccept,
+                      child: const Text('Terima'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -281,10 +443,16 @@ class _Photo extends StatelessWidget {
   Widget build(BuildContext context) {
     const placeholder = ColoredBox(
       color: AppColors.subtle,
-      child: Center(child: Icon(Icons.image_outlined, color: AppColors.muted, size: 32)),
+      child: Center(
+        child: Icon(Icons.image_outlined, color: AppColors.muted, size: 32),
+      ),
     );
     if (url.isEmpty) return placeholder;
-    return Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => placeholder,
+    );
   }
 }
 
@@ -298,15 +466,23 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground) = switch (status) {
       'SELESAI' => (AppColors.greenTint, AppColors.greenDark),
-      'DITOLAK' || 'DIBATALKAN' => (const Color(0xFFFBEAEA), const Color(0xFFB53D3D)),
+      'DITOLAK' ||
+      'DIBATALKAN' => (const Color(0xFFFBEAEA), const Color(0xFFB53D3D)),
       _ => (const Color(0xFFE7F1FA), const Color(0xFF2769A8)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Text(
         label,
-        style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          color: foreground,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

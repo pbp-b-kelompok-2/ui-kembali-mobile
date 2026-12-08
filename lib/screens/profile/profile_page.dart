@@ -8,8 +8,8 @@ import '../../theme.dart';
 import '../../widgets/auth_guard.dart';
 import '../katalog/my_items_page.dart';
 
-/// Static profile screen matching the current mobile design mockup.
-/// Replace the sample profile values with API data when auth is integrated.
+/// Profile screen matching the current mobile design mockup.
+/// The profile fields still use sample values and are not saved to the API.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,

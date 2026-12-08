@@ -4,7 +4,7 @@ UIKembali Mobile adalah aplikasi mobile berbasis **Flutter** yang menjadi pendam
 
 Aplikasi mobile dirancang untuk terintegrasi dengan web service Django dari proyek web UIKembali, sehingga data yang digunakan pada aplikasi mobile terhubung dengan data pada aplikasi web.
 
-> **Status (Checkpoint 1):** kerangka aplikasi Flutter dan navigasi 5 tab tersedia. Modul Chat dan Katalog sudah memakai endpoint Django REST Framework. Modul Forum mengikuti tiga layar desain mobile (daftar komunitas, detail diskusi, dan buat posting), dengan daftar/pencarian/detail/komentar terhubung ke API. Pembuatan posting memerlukan pengguna yang sudah terautentikasi di backend. Profil sudah memiliki screen yang sudah mengikuti versi web, namun belum ada interaksi yang diimplementasikan. Tautan APK menyusul setelah Checkpoint 1.
+> **Status:** aplikasi Flutter memiliki navigasi 5 tab, katalog, chat, forum, dan profil. Alur masuk UI SSO untuk mobile sudah tersedia dengan PKCE, token DRF, `AuthState`, serta route guard. Beberapa layanan backend dan data profil masih memerlukan integrasi atau deployment lanjutan; lihat catatan pada bagian masing-masing.
 
 ## Menjalankan Aplikasi
 
@@ -17,6 +17,8 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000   # server Django lo
 flutter test
 ```
 
+Setiap Pull Request menuju `dev` menjalankan pemeriksaan `flutter analyze` dan build APK release melalui GitHub Actions. APK hasil build tersedia sebagai artifact `app-release-apk` pada halaman workflow.
+
 Struktur kode utama:
 
 ```text
@@ -24,7 +26,7 @@ lib/
 ├── main.dart, theme.dart, config.dart   # entry point, token desain (font Inter), alamat API
 ├── screens/                             # home_page, katalog/, forum/, transactions/, chat/, profile/, home_shell (bottom nav)
 ├── models/                              # Item, Transaction, Chat, CatalogFilter, ForumPost, ForumComment
-├── services/                            # KatalogApi, ChatApi dan ForumApi (Django REST Framework)
+├── services/                            # AuthState/AuthApi, KatalogApi, ChatApi, ForumApi
 └── widgets/item_card.dart               # kartu barang yang dipakai ulang
 ```
 
@@ -126,6 +128,10 @@ Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKem
 | `PUT`/`PATCH`/`DELETE` | `/api/v1/items/<uuid>/` | Ubah / hapus (soft delete) barang. | Pemilik barang |
 | `POST` | `/api/v1/items/<uuid>/ajukan/` | Mengajukan adopsi/pembelian. | Pengguna login, bukan pemilik |
 | `GET` | `/api/v1/transactions/` | Riwayat transaksi (sebagai peminta atau pemilik). Filter: `type`, `page`. | Pengguna login |
+| `POST` | `/api/v1/transactions/<uuid>/terima/` | Menerima permintaan masuk; permintaan pending lain untuk barang yang sama ditolak otomatis. | Pemilik barang |
+| `POST` | `/api/v1/transactions/<uuid>/tolak/` | Menolak satu permintaan masuk. | Pemilik barang |
+
+Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibulatkan sekitar 100 m. Aksi katalog yang memerlukan akun dilindungi dengan `ensureLoggedIn`; `KatalogApi` mengambil token dari `AuthState` melalui Provider dan mengirimkannya sebagai `Authorization: Token <key>`. Endpoint keputusan permintaan mengikuti API backend PR [#57](https://github.com/pbp-b-kelompok-2/ui-kembali/pull/57), yang bertumpu pada konfigurasi token di backend PR #56.
 
 ### Endpoint Django REST Framework (modul Forum)
 
@@ -143,7 +149,7 @@ API Forum berada pada prefix `/api/forum/`. Operasi baca bersifat publik; operas
 | `POST` | `/api/forum/comments/` | Membuat komentar/balasan (`post`, `content`, opsional `parent`). | Login |
 | `PATCH`, `DELETE` | `/api/forum/comments/<id>/` | Mengubah atau menghapus komentar sendiri. | Login, penulis |
 
-Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibulatkan sekitar 100 m. Autentikasi memakai session Django (`SessionAuthentication`); halaman yang membutuhkan login menampilkan ajakan masuk sampai alur login mobile dari modul Profil tersedia.
+`ForumApi` saat ini belum menerima token dari `AuthState`. Karena itu, aksi Forum yang memerlukan login masih perlu diintegrasikan dengan mekanisme autentikasi mobile sebelum dapat memakai sesi SSO aplikasi.
 
 ### Endpoint Django REST Framework (modul Chat)
 
@@ -158,7 +164,7 @@ Endpoint berikut berasal dari modul Chat pada repository web. Seluruh rute memer
 
 Mobile menampilkan inbox dari tombol **Pesan** pada Riwayat transaksi, membuka chat dari detail barang atau transaksi, dan memperbarui pesan aktif setiap 3 detik. Tampilan percakapan mengikuti referensi Figma UIKembali dan gambar chat mobile: ringkasan barang, bubble pesan, status baca, serta area untuk menulis dan mengirim pesan. Status transaksi dan konfirmasi serah terima tidak disediakan oleh endpoint chat, sehingga tetap mengikuti modul transaksi dan tidak ditiru sebagai aksi chat.
 
-Integrasi chat menggunakan autentikasi sesi Django yang sama dengan katalog. Karena alur login/sesi mobile belum tersedia, endpoint yang membutuhkan login menampilkan ajakan untuk masuk; pengiriman dan pembacaan pesan akan berfungsi setelah sesi autentikasi mobile tersedia.
+Integrasi chat memakai token dari `AuthState` melalui `ChatApi`. Endpoint chat yang memerlukan login harus menerima `TokenAuthentication` dari backend. Alur masuk mobile sudah tersedia, tetapi ketersediaan fitur tetap bergantung pada konfigurasi dan deployment endpoint backend.
 
 Contoh penggunaan dengan alamat PWS:
 
@@ -169,7 +175,11 @@ GET https://elvis-sestomi-ui-kembali.pws.cs.ui.ac.id/api/v1/items/<uuid>/
 
 ### Integrasi autentikasi
 
-Aplikasi web UIKembali menggunakan UI Single Sign-On (SSO) melalui CAS untuk autentikasi pengguna. Pada aplikasi mobile, alur login dan cara Flutter mempertahankan status autentikasi perlu disesuaikan dengan mekanisme yang didukung backend. Request yang membutuhkan login harus membawa kredensial/sesi sesuai mekanisme tersebut agar backend dapat memverifikasi identitas dan hak akses pengguna.
+Aplikasi web UIKembali menggunakan UI Single Sign-On (SSO) melalui CAS. Pada mobile, `LoginScreen` memanggil `AuthState.signIn()`. `AuthApi` membuat verifier PKCE dan nilai `state`, membuka alur SSO, memeriksa nilai `state` pada callback `uikembali://`, lalu menukar kode login melalui `POST /api/v1/auth/token/`. Token disimpan di memori `AuthState` dan dibagikan ke widget melalui Provider; token tidak dipertahankan setelah aplikasi dimulai ulang.
+
+Aksi yang memerlukan login memakai `ensureLoggedIn(context)` untuk membuka layar masuk. Setelah berhasil, pemanggil dapat melanjutkan aksinya. Saat keluar, `AuthState` meminta backend mencabut token lalu menghapus token lokal. Endpoint token dan endpoint fitur yang dilindungi harus sudah tersedia dan menerima autentikasi token DRF pada backend.
+
+Halaman profil saat ini masih menampilkan nilai contoh untuk nama dan informasi pengguna. Autentikasi hanya menyediakan status masuk/keluar; pengambilan serta pengubahan data profil merupakan pekerjaan terpisah.
 
 ### Pengolahan response JSON di Flutter
 

@@ -27,10 +27,9 @@ class KatalogApi {
     http.Client? client,
     String? baseUrl,
     String? Function()? tokenProvider,
-  })
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? apiBaseUrl,
-        _tokenProvider = tokenProvider;
+  }) : _client = client ?? http.Client(),
+       _baseUrl = baseUrl ?? apiBaseUrl,
+       _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
@@ -75,7 +74,10 @@ class KatalogApi {
   }
 
   /// `GET /api/v1/transactions/` (login required). [type] is ADOPSI or JUAL.
-  Future<TransactionPage> fetchTransactions({String type = '', int page = 1}) async {
+  Future<TransactionPage> fetchTransactions({
+    String type = '',
+    int page = 1,
+  }) async {
     final params = {if (type.isNotEmpty) 'type': type, 'page': '$page'};
     final json = await _get(_uri('/api/v1/transactions/', params));
     return TransactionPage.fromJson(json);
@@ -99,6 +101,101 @@ class KatalogApi {
     int? price,
     Uint8List? photoBytes,
     String? photoFilename,
+  }) => _saveItem(
+    method: 'POST',
+    path: '/api/v1/items/',
+    name: name,
+    description: description,
+    category: category,
+    condition: condition,
+    locationName: locationName,
+    contact: contact,
+    transactionType: transactionType,
+    price: price,
+    photoBytes: photoBytes,
+    photoFilename: photoFilename,
+  );
+
+  /// `PATCH /api/v1/items/<id>/` to update one of the signed-in user's items.
+  Future<Item> updateItem({
+    required String id,
+    required String name,
+    required String description,
+    required String category,
+    required String condition,
+    required String locationName,
+    required String contact,
+    required String transactionType,
+    int? price,
+    Uint8List? photoBytes,
+    String? photoFilename,
+  }) async {
+    final path = '/api/v1/items/$id/';
+    final item = await _saveItem(
+      method: 'PATCH',
+      path: path,
+      name: name,
+      description: description,
+      category: category,
+      condition: condition,
+      locationName: locationName,
+      contact: contact,
+      transactionType: transactionType,
+      price: price,
+    );
+    if (photoBytes == null) return item;
+
+    return _updateItemPhoto(
+      path: path,
+      photoBytes: photoBytes,
+      photoFilename: photoFilename,
+    );
+  }
+
+  Future<Item> _updateItemPhoto({
+    required String path,
+    required Uint8List photoBytes,
+    String? photoFilename,
+  }) async {
+    try {
+      final request = http.MultipartRequest('PATCH', _uri(path))
+        ..headers.addAll(_headers());
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'photo',
+          photoBytes,
+          filename: photoFilename ?? 'foto-barang.jpg',
+        ),
+      );
+      final response = await http.Response.fromStream(
+        await _client.send(request),
+      );
+      _ensureSuccess(response);
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return Item.fromJson(json);
+    } on ApiException {
+      rethrow;
+    } on FormatException {
+      throw const ApiException('Respons server tidak valid.');
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
+  Future<Item> _saveItem({
+    required String method,
+    required String path,
+    required String name,
+    required String description,
+    required String category,
+    required String condition,
+    required String locationName,
+    required String contact,
+    required String transactionType,
+    int? price,
+    Uint8List? photoBytes,
+    String? photoFilename,
   }) async {
     try {
       final fields = {
@@ -112,33 +209,50 @@ class KatalogApi {
         if (price != null) 'price': price.toString(),
       };
 
-      final http.Response response;
+      final http.BaseRequest request;
       if (photoBytes != null) {
-        final request = http.MultipartRequest('POST', _uri('/api/v1/items/'))
+        final multipartRequest = http.MultipartRequest(method, _uri(path))
           ..headers.addAll(_headers())
           ..fields.addAll(fields);
-        request.files.add(
+        multipartRequest.files.add(
           http.MultipartFile.fromBytes(
             'photo',
             photoBytes,
             filename: photoFilename ?? 'foto-barang.jpg',
           ),
         );
-        response = await http.Response.fromStream(await _client.send(request));
+        request = multipartRequest;
       } else {
-        response = await _client.post(
-          _uri('/api/v1/items/'),
-          headers: _headers(hasJsonBody: true),
-          body: jsonEncode({...fields, 'price': price}),
-        );
+        request = http.Request(method, _uri(path))
+          ..headers.addAll(_headers(hasJsonBody: true))
+          ..body = jsonEncode({...fields, 'price': price});
       }
+      final response = await http.Response.fromStream(
+        await _client.send(request),
+      );
       _ensureSuccess(response);
-      final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       return Item.fromJson(json);
     } on ApiException {
       rethrow;
     } on FormatException {
       throw const ApiException('Respons server tidak valid.');
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
+  /// `DELETE /api/v1/items/<id>/` to remove one of the signed-in user's items.
+  Future<void> deleteItem(String id) async {
+    try {
+      final response = await _client.delete(
+        _uri('/api/v1/items/$id/'),
+        headers: _headers(),
+      );
+      _ensureSuccess(response);
+    } on ApiException {
+      rethrow;
     } on Exception {
       throw const ApiException('Tidak bisa terhubung ke server.');
     }
@@ -160,14 +274,32 @@ class KatalogApi {
     }
   }
 
-  Future<Map<String, dynamic>> _get(Uri uri) async {
+  /// Accepts or rejects an incoming request from the transaction history.
+  Future<void> respondToRequest({
+    required String id,
+    required bool accept,
+  }) async {
+    final action = accept ? 'terima' : 'tolak';
     try {
-      final response = await _client.get(
-        uri,
-        headers: _headers(),
+      final response = await _client.post(
+        _uri('/api/v1/transactions/$id/$action/'),
+        headers: _headers(hasJsonBody: true),
+        body: '{}',
       );
       _ensureSuccess(response);
-      return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    } on ApiException {
+      rethrow;
+    } on Exception {
+      throw const ApiException('Tidak bisa terhubung ke server.');
+    }
+  }
+
+  Future<Map<String, dynamic>> _get(Uri uri) async {
+    try {
+      final response = await _client.get(uri, headers: _headers());
+      _ensureSuccess(response);
+      return jsonDecode(utf8.decode(response.bodyBytes))
+          as Map<String, dynamic>;
     } on ApiException {
       rethrow;
     } on FormatException {
@@ -193,7 +325,8 @@ class KatalogApi {
       throw ApiException('Barang tidak ditemukan.', statusCode: statusCode);
     }
 
-    final message = _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
+    final message =
+        _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
     throw ApiException(message, statusCode: statusCode);
   }
 
