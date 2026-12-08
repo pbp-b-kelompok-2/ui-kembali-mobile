@@ -37,7 +37,11 @@ class _HomePageState extends State<HomePage> {
   late final ChatApi _chatApi = widget.chatApi ?? ChatApi();
   late Future<ItemPage> _future = _api.fetchItems();
 
-  void _reload() => setState(() => _future = _api.fetchItems());
+  void _reload() {
+    setState(() {
+      _future = _api.fetchItems();
+    });
+  }
 
   void _openItem(Item item) {
     Navigator.of(context).push(
