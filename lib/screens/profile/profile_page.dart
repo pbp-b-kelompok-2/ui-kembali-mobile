@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/user_profile.dart';
 import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
+import '../../services/profile_api.dart';
 import '../../theme.dart';
 import '../../widgets/auth_guard.dart';
 import '../katalog/my_items_page.dart';
 
-/// Profile screen matching the current mobile design mockup.
-/// The profile fields still use sample values and are not saved to the API.
+/// Profile screen that loads the signed-in user's profile from the API.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
@@ -17,26 +18,86 @@ class ProfilePage extends StatefulWidget {
     this.onTransactions,
     this.api,
     this.chatApi,
+    this.profileApi,
   });
 
   final VoidCallback? onBack;
   final VoidCallback? onTransactions;
   final KatalogApi? api;
   final ChatApi? chatApi;
+  final ProfileApi? profileApi;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final _nickname = TextEditingController(text: 'Nadia');
-  final _phone = TextEditingController(text: '+62 812 3456 7890');
-  final _meetingPoint = TextEditingController(
-    text: 'Perpustakaan UI, Stasiun UI',
-  );
-  final _bio = TextEditingController(
-    text: 'Suka berbagi buku kuliah dan mencari kebutuhan kos yang masih layak pakai.',
-  );
+  final _nickname = TextEditingController();
+  final _phone = TextEditingController();
+  final _meetingPoint = TextEditingController();
+  final _bio = TextEditingController();
+  UserProfile? _profile;
+  String? _loadedToken;
+  String? _profileError;
+  bool _isLoadingProfile = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = context.read<AuthState>().token;
+    if (token != _loadedToken) {
+      _loadedToken = token;
+      if (token == null) {
+        _clearProfile();
+      } else {
+        _loadProfile();
+      }
+    }
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() {
+      _isLoadingProfile = true;
+      _profileError = null;
+    });
+    try {
+      final authState = context.read<AuthState>();
+      final api = widget.profileApi ??
+          ProfileApi(tokenProvider: () => authState.token);
+      final profile = await api.fetchProfile();
+      if (!mounted || authState.token != _loadedToken) return;
+      setState(() {
+        _profile = profile;
+        _nickname.text = profile.namaPanggilan;
+        _phone.text = profile.noHp;
+        _meetingPoint.text = profile.titikFavorit;
+        _bio.text = profile.bio;
+        _isLoadingProfile = false;
+      });
+    } on ProfileApiException catch (error) {
+      if (!mounted || context.read<AuthState>().token != _loadedToken) return;
+      setState(() {
+        _profileError = error.message;
+        _isLoadingProfile = false;
+      });
+    } catch (_) {
+      if (!mounted || context.read<AuthState>().token != _loadedToken) return;
+      setState(() {
+        _profileError = 'Profil tidak bisa dimuat.';
+        _isLoadingProfile = false;
+      });
+    }
+  }
+
+  void _clearProfile() {
+    _profile = null;
+    _profileError = null;
+    _isLoadingProfile = false;
+    _nickname.clear();
+    _phone.clear();
+    _meetingPoint.clear();
+    _bio.clear();
+  }
 
   @override
   void dispose() {
@@ -78,7 +139,22 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _IdentityCard(),
+                    _IdentityCard(profile: _profile),
+                    if (_isLoadingProfile) ...[
+                      const SizedBox(height: 12),
+                      const Center(child: CircularProgressIndicator()),
+                    ],
+                    if (_profileError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _profileError!,
+                        style: const TextStyle(color: AppColors.inkSoft),
+                      ),
+                      TextButton(
+                        onPressed: _loadProfile,
+                        child: const Text('Coba lagi'),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     _OutlineAction(
                       label: authState.isBusy
@@ -128,7 +204,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 18),
                     const _ProfileLabel('Nama lengkap'),
                     const SizedBox(height: 8),
-                    const _ReadOnlyField(value: 'Nadia Ayuningtyas'),
+                    _ReadOnlyField(value: _profile?.nama ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Nama panggilan'),
                     const SizedBox(height: 8),
@@ -136,11 +212,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 24),
                     const _ProfileLabel('Program studi'),
                     const SizedBox(height: 8),
-                    const _ReadOnlyField(value: 'Biologi, FMIPA'),
+                    _ReadOnlyField(value: _profile?.faculty ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Angkatan'),
                     const SizedBox(height: 8),
-                    const _ReadOnlyField(value: '2022'),
+                    _ReadOnlyField(value: _profile?.angkatan ?? '—'),
                     const SizedBox(height: 24),
                     const _ProfileLabel('Nomor WhatsApp'),
                     const SizedBox(height: 8),
@@ -223,7 +299,9 @@ class _PageHeader extends StatelessWidget {
 }
 
 class _IdentityCard extends StatelessWidget {
-  const _IdentityCard();
+  const _IdentityCard({this.profile});
+
+  final UserProfile? profile;
 
   @override
   Widget build(BuildContext context) {
@@ -242,8 +320,8 @@ class _IdentityCard extends StatelessWidget {
             color: AppColors.greenDark,
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Nadia Ayuningtyas',
+          Text(
+            profile?.nama ?? 'Profil saya',
             style: TextStyle(
               color: AppColors.ink,
               fontSize: 24,
@@ -252,8 +330,11 @@ class _IdentityCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Biologi · FMIPA 2022',
+          Text(
+            [profile?.faculty, profile?.angkatan]
+                .whereType<String>()
+                .where((value) => value.isNotEmpty)
+                .join(' · '),
             style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
           ),
           const SizedBox(height: 12),

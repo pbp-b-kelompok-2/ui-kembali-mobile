@@ -6,8 +6,8 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import '../models/user_profile.dart';
 
-class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode, this.needsLogin = false});
+class ProfileApiException implements Exception {
+  const ProfileApiException(this.message, {this.statusCode, this.needsLogin = false});
 
   final String message;
   final int? statusCode;
@@ -123,12 +123,12 @@ class ProfileApi {
       return UserProfile.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
-    } on ApiException {
+    } on ProfileApiException {
       rethrow;
     } on FormatException {
-      throw const ApiException('Respons server tidak valid.');
+      throw const ProfileApiException('Respons server tidak valid.');
     } on Exception {
-      throw const ApiException('Tidak bisa terhubung ke server.');
+      throw const ProfileApiException('Tidak bisa terhubung ke server.');
     }
   }
 
@@ -138,12 +138,12 @@ class ProfileApi {
       _ensureSuccess(response);
       return jsonDecode(utf8.decode(response.bodyBytes))
           as Map<String, dynamic>;
-    } on ApiException {
+    } on ProfileApiException {
       rethrow;
     } on FormatException {
-      throw const ApiException('Respons server tidak valid.');
+      throw const ProfileApiException('Respons server tidak valid.');
     } catch (_) {
-      throw const ApiException('Tidak bisa terhubung ke server.');
+      throw const ProfileApiException('Tidak bisa terhubung ke server.');
     }
   }
 
@@ -154,14 +154,14 @@ class ProfileApi {
     final token = _tokenProvider?.call();
     final isGuest = token == null || token.isEmpty;
     if (statusCode == 401 || (statusCode == 403 && isGuest)) {
-      throw ApiException(
+      throw ProfileApiException(
         'Masuk dulu untuk melanjutkan.',
         statusCode: statusCode,
         needsLogin: true,
       );
     }
     final message = _serverMessage(response) ?? 'Server membalas HTTP $statusCode.';
-    throw ApiException(message, statusCode: statusCode);
+    throw ProfileApiException(message, statusCode: statusCode);
   }
 
   String? _serverMessage(http.Response response) {

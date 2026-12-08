@@ -24,6 +24,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _beranda = 0;
   static const _jelajahi = 1;
   static const _transaksi = 2;
+  static const _profil = 4;
 
   int _index = _beranda;
   CatalogFilter _request = const CatalogFilter();
@@ -57,9 +58,20 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _index = _transaksi);
   }
 
+  Future<void> _openProfile() async {
+    bool isLoggedIn = !await ensureLoggedIn(context);
+    if (isLoggedIn || !mounted) return;
+    if(isLoggedIn){
+      setState(() => _index = _profil);
+    }
+  }
+
   Future<void> _selectDestination(int value) async {
     if (value == _transaksi) {
       await _openTransactions();
+      return;
+    } else if (value == _profil) {
+      await _openProfile();
       return;
     }
     setState(() => _index = value);
