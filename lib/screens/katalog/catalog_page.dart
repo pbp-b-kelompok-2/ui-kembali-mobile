@@ -14,7 +14,13 @@ const _searchDebounce = Duration(milliseconds: 400);
 
 /// "Jelajahi & filter": search, Semua/Gratis/Dijual chips, filter panel, results.
 class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key, this.api, this.chatApi, this.request, this.onBack});
+  const CatalogPage({
+    super.key,
+    this.api,
+    this.chatApi,
+    this.request,
+    this.onBack,
+  });
 
   final KatalogApi? api;
   final ChatApi? chatApi;
@@ -38,7 +44,8 @@ class _CatalogPageState extends State<CatalogPage> {
   Timer? _debounce;
 
   CatalogFilter _filter = const CatalogFilter(); // what the list shows
-  CatalogFilter _draft = const CatalogFilter(); // panel values, until "Terapkan"
+  CatalogFilter _draft =
+      const CatalogFilter(); // panel values, until "Terapkan"
   List<Item> _items = const [];
   int _page = 0;
   bool _hasMore = true;
@@ -124,7 +131,10 @@ class _CatalogPageState extends State<CatalogPage> {
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(_searchDebounce, () => _apply(_filter.copyWith(query: value.trim())));
+    _debounce = Timer(
+      _searchDebounce,
+      () => _apply(_filter.copyWith(query: value.trim())),
+    );
   }
 
   void _applyPanel() {
@@ -139,24 +149,31 @@ class _CatalogPageState extends State<CatalogPage> {
     if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Harga minimum tidak boleh melebihi harga maksimum.')));
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Harga minimum tidak boleh melebihi harga maksimum.'),
+          ),
+        );
       return;
     }
 
-    _apply(_filter.copyWith(
-      category: _draft.category,
-      condition: _draft.condition,
-      sort: _draft.sort,
-      location: _locationController.text.trim(),
-      minPrice: minText,
-      maxPrice: maxText,
-    ));
+    _apply(
+      _filter.copyWith(
+        category: _draft.category,
+        condition: _draft.condition,
+        sort: _draft.sort,
+        location: _locationController.text.trim(),
+        minPrice: minText,
+        maxPrice: maxText,
+      ),
+    );
   }
 
   void _openItem(Item item) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ItemDetailPage(item: item, api: _api, chatApi: widget.chatApi),
+        builder: (_) =>
+            ItemDetailPage(item: item, api: _api, chatApi: widget.chatApi),
       ),
     );
   }
@@ -166,8 +183,16 @@ class _CatalogPageState extends State<CatalogPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: widget.onBack == null ? null : IconButton(icon: const Icon(Icons.chevron_left, size: 30), onPressed: widget.onBack),
-        title: const Text('Jelajahi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
+        leading: widget.onBack == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.chevron_left, size: 30),
+                onPressed: widget.onBack,
+              ),
+        title: const Text(
+          'Jelajahi',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
@@ -184,7 +209,10 @@ class _CatalogPageState extends State<CatalogPage> {
                 filled: true,
                 fillColor: AppColors.surface,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -205,7 +233,11 @@ class _CatalogPageState extends State<CatalogPage> {
             const SizedBox(height: 20),
             const Text(
               'Hasil pencarian',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink),
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
             ),
             const SizedBox(height: 12),
             ..._results(),
@@ -228,7 +260,10 @@ class _CatalogPageState extends State<CatalogPage> {
       return [
         Center(child: Text(_error!)),
         Center(
-          child: TextButton(onPressed: () => _load(reset: true), child: const Text('Coba lagi')),
+          child: TextButton(
+            onPressed: () => _load(reset: true),
+            child: const Text('Coba lagi'),
+          ),
         ),
       ];
     }
@@ -241,13 +276,18 @@ class _CatalogPageState extends State<CatalogPage> {
       ];
     }
     return [
-      for (final item in _items) ItemCard(item: item, onTap: () => _openItem(item)),
+      for (final item in _items)
+        ItemCard(item: item, onTap: () => _openItem(item)),
       if (_loading)
         const Padding(
           padding: EdgeInsets.all(16),
           child: Center(child: CircularProgressIndicator()),
         ),
-      if (_error != null) TextButton(onPressed: _load, child: Text('$_error Ketuk untuk mencoba lagi.')),
+      if (_error != null)
+        TextButton(
+          onPressed: _load,
+          child: Text('$_error Ketuk untuk mencoba lagi.'),
+        ),
     ];
   }
 }
@@ -274,8 +314,13 @@ class _TypeChips extends StatelessWidget {
             backgroundColor: AppColors.surface,
             selectedColor: AppColors.green,
             side: BorderSide.none,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            labelStyle: TextStyle(fontWeight: FontWeight.w800, color: selected == entry.key ? Colors.white : AppColors.ink),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            labelStyle: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: selected == entry.key ? Colors.white : AppColors.ink,
+            ),
           ),
       ],
     );
@@ -312,147 +357,157 @@ class _FilterPanel extends StatelessWidget {
     final minPrice = minPriceController.text.trim();
     final maxPrice = maxPriceController.text.trim();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.subtle, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Keep the filter summary compact; expand it to edit the fields.
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: EdgeInsets.zero,
-            maintainState: true,
-            title: const Text(
-              'Filter pencarian',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    // Material (not a coloured Container) so the ExpansionTile's ink shows.
+    return Material(
+      color: AppColors.subtle,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Keep the filter summary compact; expand it to edit the fields.
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              maintainState: true,
+              title: const Text(
+                'Filter pencarian',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Kategori: $category  ·  Lokasi: $location'),
+                  Text('Kondisi: $condition  ·  Urutkan: $sort'),
+                  if (minPrice.isNotEmpty || maxPrice.isNotEmpty)
+                    Text(
+                      'Harga: ${minPrice.isEmpty ? 'bebas' : 'Rp$minPrice'}'
+                      ' – ${maxPrice.isEmpty ? 'bebas' : 'Rp$maxPrice'}',
+                    ),
+                ],
+              ),
               children: [
-                Text('Kategori: $category  ·  Lokasi: $location'),
-                Text('Kondisi: $condition  ·  Urutkan: $sort'),
-                if (minPrice.isNotEmpty || maxPrice.isNotEmpty)
-                  Text(
-                    'Harga: ${minPrice.isEmpty ? 'bebas' : 'Rp$minPrice'}'
-                    ' – ${maxPrice.isEmpty ? 'bebas' : 'Rp$maxPrice'}',
-                  ),
-              ],
-            ),
-            children: [
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _Dropdown(
-                      label: 'Kategori',
-                      value: draft.category,
-                      options: categoryLabels,
-                      onChanged: (v) => onChanged(draft.copyWith(category: v)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: locationController,
-                      onChanged: (_) => onChanged(draft),
-                      decoration: _fieldDecoration('Lokasi', hint: 'Semua'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _Dropdown(
-                      label: 'Kondisi',
-                      value: draft.condition,
-                      options: conditionLabels,
-                      onChanged: (v) => onChanged(draft.copyWith(condition: v)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Dropdown(
-                      label: 'Urutkan',
-                      value: draft.sort,
-                      options: sortLabels,
-                      onChanged: (v) => onChanged(draft.copyWith(sort: v)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Form(
-                key: priceFormKey,
-                child: Row(
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: TextFormField(
-                        controller: minPriceController,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => onChanged(draft),
-                        decoration: InputDecoration(
-                          labelText: 'Harga minimum',
-                          prefixText: 'Rp ',
-                          hintText: 'Tanpa batas',
-                          isDense: true,
-                          filled: true,
-                          fillColor: AppColors.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        validator: _validatePrice,
+                      child: _Dropdown(
+                        label: 'Kategori',
+                        value: draft.category,
+                        options: categoryLabels,
+                        onChanged: (v) =>
+                            onChanged(draft.copyWith(category: v)),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: TextFormField(
-                        controller: maxPriceController,
-                        keyboardType: TextInputType.number,
+                      child: TextField(
+                        controller: locationController,
                         onChanged: (_) => onChanged(draft),
-                        decoration: InputDecoration(
-                          labelText: 'Harga maksimum',
-                          prefixText: 'Rp ',
-                          hintText: 'Tanpa batas',
-                          isDense: true,
-                          filled: true,
-                          fillColor: AppColors.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        validator: _validatePrice,
+                        decoration: _fieldDecoration('Lokasi', hint: 'Semua'),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: onApply,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.surface,
-                foregroundColor: AppColors.green,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: AppColors.line),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _Dropdown(
+                        label: 'Kondisi',
+                        value: draft.condition,
+                        options: conditionLabels,
+                        onChanged: (v) =>
+                            onChanged(draft.copyWith(condition: v)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _Dropdown(
+                        label: 'Urutkan',
+                        value: draft.sort,
+                        options: sortLabels,
+                        onChanged: (v) => onChanged(draft.copyWith(sort: v)),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              child: const Text('Terapkan filter'),
+                const SizedBox(height: 12),
+                Form(
+                  key: priceFormKey,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: minPriceController,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => onChanged(draft),
+                          decoration: InputDecoration(
+                            labelText: 'Harga minimum',
+                            prefixText: 'Rp ',
+                            hintText: 'Tanpa batas',
+                            isDense: true,
+                            filled: true,
+                            fillColor: AppColors.surface,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          validator: _validatePrice,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: maxPriceController,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => onChanged(draft),
+                          decoration: InputDecoration(
+                            labelText: 'Harga maksimum',
+                            prefixText: 'Rp ',
+                            hintText: 'Tanpa batas',
+                            isDense: true,
+                            filled: true,
+                            fillColor: AppColors.surface,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          validator: _validatePrice,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: onApply,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.green,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: const BorderSide(color: AppColors.line),
+                  ),
+                ),
+                child: const Text('Terapkan filter'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -468,17 +523,26 @@ class _FilterPanel extends StatelessWidget {
   }
 }
 
-InputDecoration _fieldDecoration(String label, {String? hint}) => InputDecoration(
-  labelText: label,
-  hintText: hint,
-  isDense: true,
-  filled: true,
-  fillColor: AppColors.surface,
-  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-);
+InputDecoration _fieldDecoration(String label, {String? hint}) =>
+    InputDecoration(
+      labelText: label,
+      hintText: hint,
+      isDense: true,
+      filled: true,
+      fillColor: AppColors.surface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide.none,
+      ),
+    );
 
 class _Dropdown extends StatelessWidget {
-  const _Dropdown({required this.label, required this.value, required this.options, required this.onChanged});
+  const _Dropdown({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
 
   final String label;
   final String value;
