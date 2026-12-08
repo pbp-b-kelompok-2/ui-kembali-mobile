@@ -44,18 +44,15 @@ class _CreateItemPageState extends State<CreateItemPage> {
     _locationController.text = item.locationName;
     _contactController.text = item.contact ?? '';
     _priceController.text = item.price?.toString() ?? '';
-    _category = categoryLabels.entries
-        .firstWhere(
-          (entry) => entry.value == item.categoryLabel,
-          orElse: () => const MapEntry('BUKU', 'Buku'),
-        )
-        .key;
-    _condition = conditionLabels.entries
-        .firstWhere(
-          (entry) => entry.value == item.conditionLabel,
-          orElse: () => const MapEntry('BAIK', 'Baik'),
-        )
-        .key;
+    // The API sends the codes (BUKU, BAIK, ...) that the dropdowns need.
+    // Keep the defaults when a code is missing or unknown.
+    if (item.category.isNotEmpty && categoryLabels.containsKey(item.category)) {
+      _category = item.category;
+    }
+    if (item.condition.isNotEmpty &&
+        conditionLabels.containsKey(item.condition)) {
+      _condition = item.condition;
+    }
     _transactionType = item.transactionType;
   }
 
