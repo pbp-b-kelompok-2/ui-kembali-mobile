@@ -44,7 +44,7 @@ class ProfileApi {
 
   /// `GET /api/profile/` returns the signed-in user's profile.
   Future<UserProfile> fetchProfile() async {
-    final json = await _get(_uri('/api/profile/'));
+    final json = await _get(_uri('/api/v1/auth/profile/'));
     return UserProfile.fromJson(json);
   }
 
@@ -54,16 +54,12 @@ class ProfileApi {
     String? noHp,
     String? titikFavorit,
     String? bio,
-    Uint8List? pfpBytes,
-    String? pfpFilename,
   }) => _saveProfile(
-    path: '/api/profile/edit/',
+    path: '/api/v1/auth/profile/edit/',
     namaPanggilan: namaPanggilan,
     noHp: noHp,
     titikFavorit: titikFavorit,
     bio: bio,
-    pfpBytes: pfpBytes,
-    pfpFilename: pfpFilename,
   );
 
   /// `PATCH /api/profile/fill/` completes an incomplete SSO profile.
@@ -75,7 +71,7 @@ class ProfileApi {
     Uint8List? pfpBytes,
     String? pfpFilename,
   }) => _saveProfile(
-    path: '/api/profile/fill/',
+    path: '/api/v1/auth/profile/fill/',
     namaPanggilan: namaPanggilan,
     noHp: noHp,
     titikFavorit: titikFavorit,
