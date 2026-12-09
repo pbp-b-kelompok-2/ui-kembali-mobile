@@ -6,9 +6,14 @@ export 'auth_api.dart' show AuthException;
 
 /// Holds the in-memory token for the current mobile session.
 class AuthState extends ChangeNotifier {
-  AuthState({AuthApi? api, String? initialToken})
+  AuthState({
+    AuthApi? api,
+    String? initialToken,
+    bool? initialProfileComplete,
+  })
     : _api = api ?? AuthApi(),
-      _token = initialToken;
+      _token = initialToken,
+      _isProfileComplete = initialProfileComplete;
 
   final AuthApi _api;
   String? _token;
