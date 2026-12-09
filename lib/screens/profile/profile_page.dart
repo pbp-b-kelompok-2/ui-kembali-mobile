@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
@@ -242,163 +243,163 @@ class _ProfilePageState extends State<ProfilePage> {
                   builder: (context, snapshot) {
                     final profile = snapshot.data ?? _profile;
                     return SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _IdentityCard(
-                      profile: profile,
-                      statsFuture: _statsFuture,
-                    ),
-                    if (snapshot.connectionState == ConnectionState.waiting) ...[
-                      const SizedBox(height: 12),
-                      const Center(child: CircularProgressIndicator()),
-                    ],
-                    if (snapshot.hasError) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        snapshot.error is ProfileApiException
-                            ? (snapshot.error as ProfileApiException).message
-                            : 'Profil tidak bisa dimuat.',
-                        style: const TextStyle(color: AppColors.inkSoft),
-                      ),
-                      TextButton(
-                        onPressed: _refreshProfile,
-                        child: const Text('Coba lagi'),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    _OutlineAction(
-                      label: authState.isBusy
-                          ? 'Menghubungkan...'
-                          : authState.isAuthenticated
-                              ? 'Keluar dari akun'
-                              : 'Masuk dengan SSO UI',
-                      onPressed: authState.isBusy
-                          ? null
-                          : () async {
-                              try {
-                                if (authState.isAuthenticated) {
-                                  await authState.signOut();
-                                  if (!mounted) return;
-                                  final loggedIn = await ensureLoggedIn(context);
-                                  if (!mounted) return;
-                                  if (loggedIn) {
-                                    _showMessage('Berhasil masuk.');
-                                  } else {
-                                    widget.onBack?.call();
-                                  }
-                                } else {
-                                  final loggedIn = await ensureLoggedIn(context);
-                                  if (!mounted) return;
-                                  if (loggedIn) {
-                                    _showMessage('Berhasil masuk.');
-                                  } else {
-                                    widget.onBack?.call();
-                                  }
-                                }
-                              } on AuthException catch (error) {
-                                if (mounted) _showMessage(error.message);
-                              }
-                            },
-                    ),
-                    const SizedBox(height: 16),
-                    _OutlineAction(
-                      label: 'Barang saya',
-                      onPressed: _openMyItems,
-                    ),
-                    const SizedBox(height: 16),
-                    _OutlineAction(
-                      label: 'Riwayat transaksi',
-                      onPressed: widget.onTransactions,
-                    ),
-                    const SizedBox(height: 16),
-                    _OutlineAction(
-                      label: 'Ulasan & laporan',
-                      onPressed: _openReviewsAndReports,
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Informasi profil',
-                      style: TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Nama dan fakultas disinkronkan dari UI SSO.',
-                      style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
-                    ),
-                    const SizedBox(height: 24),
-                    Form(
-                      key: _profileFormKey,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const _ProfileLabel('Nama panggilan'),
-                          const SizedBox(height: 8),
-                          _EditableField(
-                            controller: _nickname,
-                            validator: (value) => value == null || value.trim().isEmpty || !RegExp(r"^(?=(?:.*[A-Za-z]){3})[A-Za-z]+(?: [A-Za-z]+)*$").hasMatch(value.trim())
-                                ? 'Nama panggilan wajib diisi.'
-                                : null,
+                          _IdentityCard(
+                            profile: profile,
+                            statsFuture: _statsFuture,
                           ),
-                          const SizedBox(height: 24),
-                          const _ProfileLabel('Nomor WhatsApp'),
-                          const SizedBox(height: 8),
-                          _EditableField(
-                            controller: _phone,
-                            keyboardType: TextInputType.phone,
-                            validator: (value) => value == null || !RegExp(r'^(\+62|62|0)8[0-9]{8,12}$').hasMatch(value)
-                                ? 'Format No Hp tidak sesuai' : null,
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Nomor hanya terlihat setelah transaksi disetujui.',
-                            style: TextStyle(color: AppColors.inkSoft, fontSize: 11),
-                          ),
-                          const SizedBox(height: 20),
-                          const _ProfileLabel('Titik temu favorit'),
-                          const SizedBox(height: 8),
-                          _EditableField(controller: _meetingPoint),
-                          const SizedBox(height: 20),
-                          const _ProfileLabel('Bio'),
-                          const SizedBox(height: 8),
-                          _BioField(controller: _bio),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.yellow,
-                              foregroundColor: AppColors.ink,
-                              minimumSize: const Size.fromHeight(48),
-                              textStyle: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
+                          if (snapshot.connectionState == ConnectionState.waiting) ...[
+                            const SizedBox(height: 12),
+                            const Center(child: CircularProgressIndicator()),
+                          ],
+                          if (snapshot.hasError) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              snapshot.error is ProfileApiException
+                                  ? (snapshot.error as ProfileApiException).message
+                                  : 'Profil tidak bisa dimuat.',
+                              style: const TextStyle(color: AppColors.inkSoft),
                             ),
-                            onPressed: _isSavingProfile
+                            TextButton(
+                              onPressed: _refreshProfile,
+                              child: const Text('Coba lagi'),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          _OutlineAction(
+                            label: authState.isBusy
+                                ? 'Menghubungkan...'
+                                : authState.isAuthenticated
+                                    ? 'Keluar dari akun'
+                                    : 'Masuk dengan SSO UI',
+                            onPressed: authState.isBusy
                                 ? null
-                                : () {
-                                    if (_profileFormKey.currentState!.validate()) {
-                                      _saveProfile();
+                                : () async {
+                                    try {
+                                      if (authState.isAuthenticated) {
+                                        await authState.signOut();
+                                        if (!mounted) return;
+                                        final loggedIn = await ensureLoggedIn(context);
+                                        if (!mounted) return;
+                                        if (loggedIn) {
+                                          _showMessage('Berhasil masuk.');
+                                        } else {
+                                          widget.onBack?.call();
+                                        }
+                                      } else {
+                                        final loggedIn = await ensureLoggedIn(context);
+                                        if (!mounted) return;
+                                        if (loggedIn) {
+                                          _showMessage('Berhasil masuk.');
+                                        } else {
+                                          widget.onBack?.call();
+                                        }
+                                      }
+                                    } on AuthException catch (error) {
+                                      if (mounted) _showMessage(error.message);
                                     }
                                   },
-                            child: Text(
-                              _isSavingProfile ? 'Menyimpan...' : 'Simpan perubahan',
+                          ),
+                          const SizedBox(height: 16),
+                          _OutlineAction(
+                            label: 'Barang saya',
+                            onPressed: _openMyItems,
+                          ),
+                          const SizedBox(height: 16),
+                          _OutlineAction(
+                            label: 'Riwayat transaksi',
+                            onPressed: widget.onTransactions,
+                          ),
+                          const SizedBox(height: 16),
+                          _OutlineAction(
+                            label: 'Ulasan & laporan',
+                            onPressed: _openReviewsAndReports,
+                          ),
+                          const SizedBox(height: 18),
+                          const Text(
+                            'Informasi profil',
+                            style: TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Nama dan fakultas disinkronkan dari UI SSO.',
+                            style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
+                          ),
+                          const SizedBox(height: 24),
+                          Form(
+                            key: _profileFormKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const _ProfileLabel('Nama panggilan'),
+                                const SizedBox(height: 8),
+                                _EditableField(
+                                  controller: _nickname,
+                                  validator: (value) => value == null || value.trim().isEmpty || !RegExp(r"^(?=(?:.*[A-Za-z]){3})[A-Za-z]+(?: [A-Za-z]+)*$").hasMatch(value.trim())
+                                      ? 'Nama panggilan wajib diisi.'
+                                      : null,
+                                ),
+                                const SizedBox(height: 24),
+                                const _ProfileLabel('Nomor WhatsApp'),
+                                const SizedBox(height: 8),
+                                _EditableField(
+                                  controller: _phone,
+                                  keyboardType: TextInputType.phone,
+                                  validator: (value) => value == null || !RegExp(r'^(\+62|62|0)8[0-9]{8,12}$').hasMatch(value)
+                                      ? 'Format No Hp tidak sesuai' : null,
+                                ),
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Nomor hanya terlihat setelah transaksi disetujui.',
+                                  style: TextStyle(color: AppColors.inkSoft, fontSize: 11),
+                                ),
+                                const SizedBox(height: 20),
+                                const _ProfileLabel('Titik temu favorit'),
+                                const SizedBox(height: 8),
+                                _EditableField(controller: _meetingPoint),
+                                const SizedBox(height: 20),
+                                const _ProfileLabel('Bio'),
+                                const SizedBox(height: 8),
+                                _BioField(controller: _bio),
+                                const SizedBox(height: 16),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.yellow,
+                                    foregroundColor: AppColors.ink,
+                                    minimumSize: const Size.fromHeight(48),
+                                    textStyle: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                  ),
+                                  onPressed: _isSavingProfile
+                                      ? null
+                                      : () {
+                                          if (_profileFormKey.currentState!.validate()) {
+                                            _saveProfile();
+                                          }
+                                        },
+                                  child: Text(
+                                    _isSavingProfile ? 'Menyimpan...' : 'Simpan perubahan',
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
                     );
                   },
                 ),
@@ -461,20 +462,39 @@ class _IdentityCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.verified_outlined,
-            size: 27,
-            color: AppColors.greenDark,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            profile?.nama ?? 'Profil saya',
-            style: TextStyle(
-              color: AppColors.ink,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  profile?.nama ?? 'Profil saya',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+              if (profile?.pfp?.isNotEmpty == true) ...[
+                const SizedBox(width: 12),
+                ClipOval(
+                  child: Image.network(
+                    Uri.parse(apiBaseUrl).resolve(profile!.pfp!).toString(),
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      width: 56,
+                      height: 56,
+                      color: AppColors.surface,
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.person_outline, color: AppColors.muted),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 10),
           Text(
