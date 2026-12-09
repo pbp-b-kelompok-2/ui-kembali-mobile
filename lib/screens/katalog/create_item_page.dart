@@ -360,25 +360,32 @@ class _CreateItemPageState extends State<CreateItemPage> {
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
-              ChoiceChip(
-                label: const Text('Berikan gratis'),
-                selected: _transactionType == 'ADOPSI',
-                onSelected: (_) => setState(() => _transactionType = 'ADOPSI'),
-                selectedColor: AppColors.yellow,
-                showCheckmark: false,
-              ),
-              ChoiceChip(
-                label: const Text('Jual dengan harga'),
-                selected: _transactionType == 'JUAL',
-                onSelected: (_) => setState(() => _transactionType = 'JUAL'),
-                selectedColor: AppColors.yellow,
-                showCheckmark: false,
-              ),
+              _transactionChip('Berikan gratis', 'ADOPSI'),
+              _transactionChip('Jual dengan harga', 'JUAL'),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _transactionChip(String label, String value) {
+    final selected = _transactionType == value;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => setState(() => _transactionType = value),
+      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.yellow,
+      side: BorderSide(color: selected ? AppColors.yellow : AppColors.line),
+      labelStyle: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
+        color: AppColors.ink,
+      ),
+      showCheckmark: false,
     );
   }
 

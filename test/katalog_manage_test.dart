@@ -381,6 +381,34 @@ void main() {
       expect(find.text('Permintaan dibatalkan.'), findsOneWidget);
     });
 
+    testWidgets('CreateItemPage transaction chips keep dark contrast text', (
+      tester,
+    ) async {
+      _phone(tester);
+      final server = _FakeServer((_) => _json(_itemJson()));
+
+      await tester.pumpWidget(_app(CreateItemPage(api: server.api())));
+      await tester.pumpAndSettle();
+
+      ChoiceChip chipFor(String label) => tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text(label), matching: find.byType(ChoiceChip)),
+      );
+
+      expect(chipFor('Berikan gratis').selected, isTrue);
+      expect(chipFor('Berikan gratis').labelStyle?.color, AppColors.ink);
+      expect(chipFor('Jual dengan harga').selected, isFalse);
+      expect(chipFor('Jual dengan harga').labelStyle?.color, AppColors.ink);
+      expect(chipFor('Jual dengan harga').backgroundColor, AppColors.surface);
+
+      await tester.tap(find.text('Jual dengan harga'));
+      await tester.pumpAndSettle();
+
+      expect(chipFor('Berikan gratis').selected, isFalse);
+      expect(chipFor('Berikan gratis').labelStyle?.color, AppColors.ink);
+      expect(chipFor('Jual dengan harga').selected, isTrue);
+      expect(chipFor('Jual dengan harga').labelStyle?.color, AppColors.ink);
+    });
+
     testWidgets('finished requests show no action buttons', (tester) async {
       _phone(tester);
       final server = _FakeServer(
