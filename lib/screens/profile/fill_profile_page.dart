@@ -30,7 +30,7 @@ class _FillProfilePageState extends State<FillProfilePage> {
   final _meetingPoint = TextEditingController();
   final _bio = TextEditingController();
   UserProfile? _profile;
-  late Future<UserProfile?> _profileFuture;
+  Future<UserProfile?>? _profileFuture;
   String? _loadedToken;
   bool _isSavingProfile = false;
   Uint8List? _pfpBytes;
