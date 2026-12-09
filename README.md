@@ -289,7 +289,7 @@ Endpoint berikut berasal dari `review_report/api_urls.py` pada repository web (b
 | `GET` | `reports/<uuid>/` | Detail laporan privat. | Pelapor atau moderator |
 | `PATCH`/`DELETE` | `reports/<uuid>/` | Mengubah / menghapus laporan. | Pelapor, status PENDING |
 
-> **Catatan backend:** pada branch `dev`, view API `review_report` masih memakai `SessionAuthentication` saja (`AUTH = [SessionAuthentication]` di `api_views.py`). Agar aplikasi mobile dapat memakai token SSO seperti modul katalog, backend perlu menambahkan `TokenAuthentication` ke daftar tersebut. Selain itu, tombol **Laporkan pemilik** dan **Lihat ulasan pemilik** di Detail barang baru muncul setelah `ItemSerializer` mengirim `owner_id`.
+> **Catatan backend:** API `review_report` menerima `TokenAuthentication`, sehingga `ReviewReportApi` memakai token SSO dari `AuthState` seperti modul katalog. `ItemSerializer` mengirim `owner_id`, yang dipakai tombol **Laporkan pemilik** dan **Lihat ulasan pemilik** di Detail barang.
 
 Contoh penggunaan dengan alamat PWS:
 
