@@ -44,8 +44,6 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
   bool _refreshing = false;
   ApiException? _error;
   Timer? _polling;
-  String _counterpart = '';
-  bool _isSeller = false;
 
   @override
   void initState() {
@@ -140,8 +138,7 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
       future: _itemFuture,
       builder: (context, snapshot) {
         final item = snapshot.data;
-        _isSeller = item?.isOwner ?? false;
-        _counterpart = widget.conversation.counterpart(isSeller: _isSeller);
+        final isSeller = item?.isOwner ?? widget.item?.isOwner;
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -151,7 +148,10 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_counterpart, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(
+                  isSeller == null ? 'Percakapan' : widget.conversation.counterpart(isSeller: isSeller),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
                 const Text('Chat barang', style: TextStyle(fontSize: 12, color: AppColors.inkSoft)),
               ],
             ),
@@ -159,7 +159,7 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
           body: Column(
             children: [
               _ItemSummary(item: item, conversation: widget.conversation),
-              Expanded(child: _messageBody()),
+              Expanded(child: _messageBody(isSeller: isSeller)),
               _composer(),
             ],
           ),
@@ -168,7 +168,7 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
     );
   }
 
-  Widget _messageBody() {
+  Widget _messageBody({required bool? isSeller}) {
     if (_loading && _messages.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -208,12 +208,17 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
         itemBuilder: (context, index) {
           final message = _messages[index];
           final showDate = index == 0 || !_sameDay(message.sentAt, _messages[index - 1].sentAt);
-          final mine = message.senderName != _counterpart;
+          final counterpart = isSeller == null ? null : widget.conversation.counterpart(isSeller: isSeller);
+          final bool? mine = counterpart == null ? null : message.senderName != counterpart;
           return Column(
             children: [
               if (showDate) _DateDivider(date: message.sentAt),
               Align(
-                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                alignment: mine == null
+                    ? Alignment.center
+                    : mine
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
                 child: _MessageBubble(message: message, mine: mine, time: _timeLabel(message.sentAt)),
               ),
             ],
@@ -309,7 +314,7 @@ class _MessageBubble extends StatelessWidget {
   const _MessageBubble({required this.message, required this.mine, required this.time});
 
   final ChatMessage message;
-  final bool mine;
+  final bool? mine;
   final String time;
 
   @override
@@ -319,7 +324,7 @@ class _MessageBubble extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       decoration: BoxDecoration(
-        color: mine ? AppColors.greenTint : AppColors.surface,
+        color: mine == true ? AppColors.greenTint : AppColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -328,7 +333,7 @@ class _MessageBubble extends StatelessWidget {
           Text(message.body, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.ink)),
           const SizedBox(height: 6),
           Text(
-            mine && message.isRead ? '$time · Dibaca' : time,
+            mine == true && message.isRead ? '$time · Dibaca' : time,
             style: const TextStyle(fontSize: 10, color: AppColors.inkSoft),
           ),
         ],

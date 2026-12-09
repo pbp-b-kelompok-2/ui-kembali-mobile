@@ -2,9 +2,9 @@ name: Flutter CI
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
   workflow_dispatch:
 
 concurrency:
@@ -31,6 +31,9 @@ jobs:
 
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
 
       - name: Build Android APK
         run: flutter build apk --release

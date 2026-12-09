@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +42,10 @@ class _Recorder {
 /// Same setup as main.dart: AuthState sits above the app. Tests start
 /// logged in, so ensureLoggedIn() does not open the SSO login screen.
 Widget _app(Widget home) => ChangeNotifierProvider(
-  create: (_) => AuthState(initialToken: 'test-token'),
+  create: (_) => AuthState(
+    initialToken: 'test-token',
+    initialProfileComplete: true,
+  ),
   child: MaterialApp(theme: buildAppTheme(), home: home),
 );
 
@@ -181,6 +185,88 @@ void main() {
 
       expect(find.text('Saya ambil besok.'), findsOneWidget);
       expect(jsonDecode(requests.last.body), {'body': 'Saya ambil besok.'});
+    });
+
+    testWidgets('keeps message alignment neutral until item ownership loads', (tester) async {
+      _phone(tester);
+      final itemResponse = Completer<http.Response>();
+      final api = ChatApi(
+        baseUrl: 'http://test',
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'messages': [messageJson],
+            }),
+            200,
+          ),
+        ),
+      );
+      final katalogApi = KatalogApi(baseUrl: 'http://test', client: MockClient((_) => itemResponse.future));
+      await tester.pumpWidget(
+        _app(
+          ChatConversationPage(
+            conversation: ChatConversation.fromJson(conversationJson),
+            chatApi: api,
+            katalogApi: katalogApi,
+            autoRefresh: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final messageFinder = find.text('Masih tersedia?');
+      expect(
+        tester.widget<Align>(find.ancestor(of: messageFinder, matching: find.byType(Align)).first).alignment,
+        Alignment.center,
+      );
+      expect(find.text('Percakapan'), findsOneWidget);
+
+      itemResponse.complete(http.Response(jsonEncode({..._row(), 'is_owner': true}), 200));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Align>(find.ancestor(of: messageFinder, matching: find.byType(Align)).first).alignment,
+        Alignment.centerRight,
+      );
+      expect(find.text('Axel'), findsOneWidget);
+    });
+
+    testWidgets('keeps message alignment neutral when the item was deleted', (tester) async {
+      _phone(tester);
+      final api = ChatApi(
+        baseUrl: 'http://test',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'messages': [messageJson],
+            }),
+            200,
+          ),
+        ),
+      );
+      final katalogApi = KatalogApi(
+        baseUrl: 'http://test',
+        client: MockClient((_) async => http.Response('{"detail":"Not found."}', 404)),
+      );
+      await tester.pumpWidget(
+        _app(
+          ChatConversationPage(
+            conversation: ChatConversation.fromJson(conversationJson),
+            chatApi: api,
+            katalogApi: katalogApi,
+            autoRefresh: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final messageFinder = find.text('Masih tersedia?');
+      expect(
+        tester.widget<Align>(find.ancestor(of: messageFinder, matching: find.byType(Align)).first).alignment,
+        Alignment.center,
+      );
+      expect(find.text('Percakapan'), findsOneWidget);
     });
   });
 
@@ -385,6 +471,52 @@ void main() {
 
       expect(find.text('Chat barang'), findsOneWidget);
       expect(find.text('Tulis pesan...'), findsOneWidget);
+    });
+
+    testWidgets('finished transaction detail forwards chatApi with token', (tester) async {
+      _phone(tester);
+      final conversation = {
+        'id': 'conversation-1',
+        'item_id': 'a1',
+        'item_name': 'Kipas Meja Cosmos 9 inci',
+        'buyer': 'Axel',
+        'seller': 'Raka Adiputra',
+        'latest_message': null,
+        'unread_count': 0,
+        'updated_at': '2026-10-01T05:00:00Z',
+      };
+      final chatHeaders = <Map<String, String>>[];
+      final chatApi = ChatApi(
+        baseUrl: 'http://test',
+        tokenProvider: () => 'test-token',
+        client: MockClient((request) async {
+          chatHeaders.add(request.headers);
+          if (request.method == 'POST') {
+            return http.Response(jsonEncode(conversation), 201);
+          }
+          return http.Response(jsonEncode({'messages': []}), 200);
+        }),
+      );
+      final finished = txRow(status: 'SELESAI');
+      final api = KatalogApi(
+        baseUrl: 'http://test',
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/transactions/')) {
+            return http.Response(jsonEncode({'count': 1, 'page': 1, 'num_pages': 1, 'results': [finished]}), 200);
+          }
+          return http.Response(jsonEncode(finished['item']), 200);
+        }),
+      );
+
+      await tester.pumpWidget(_app(TransactionHistoryPage(api: api, chatApi: chatApi)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lihat detail transaksi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chat pemilik'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chat barang'), findsOneWidget);
+      expect(chatHeaders.first['Authorization'], 'Token test-token');
     });
   });
 

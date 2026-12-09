@@ -68,6 +68,31 @@ Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok
 
 Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada proyek web UIKembali. Penyesuaian dapat dilakukan mengikuti kebutuhan integrasi dan perkembangan implementasi Flutter.
 
+### Modul 1 — Profile & Autentikasi
+
+**Penanggung jawab:** Elvis Sestomi
+
+**Layar dan service:** `LoginScreen`, `ProfilePage`, `FillProfilePage`, `AuthState`, `AuthApi`, dan `ProfileApi` (`lib/screens/profile/`, `lib/screens/login_screen.dart`, `lib/services/`).
+
+#### Fitur
+
+- Masuk melalui UI Single Sign-On (SSO) Universitas Indonesia menggunakan alur PKCE. Aplikasi memeriksa `state` pada callback `uikembali://` sebelum menukar kode menjadi token DRF.
+- Token sesi disimpan di memori `AuthState` dan dikirim ke endpoint terlindungi sebagai `Authorization: Token <key>`. Token tidak dipertahankan setelah aplikasi dimulai ulang; saat keluar, aplikasi meminta backend mencabut token.
+- `ensureLoggedIn(context)` meminta pengguna masuk sebelum aksi terlindungi dan mengarahkan pengguna ke pengisian profil jika profil belum lengkap.
+- Halaman profil mengambil serta menampilkan data pengguna, foto profil, ringkasan rating dan transaksi, dan menyediakan pengubahan data profil.
+- Pengisian profil mendukung nama panggilan, nomor telepon, titik temu favorit, bio, dan unggah foto profil.
+- `ProfileApi` menggunakan endpoint `/api/v1/auth/profile/`, `/api/v1/auth/profile/edit/`, dan `/api/v1/auth/profile/fill/`.
+
+#### Pengujian
+
+`test/user_profile_auth_test.dart` mencakup parsing dan serialisasi profil, request profil terautentikasi, pengubahan dan pengisian profil, unggah foto, serta pengelolaan sesi. `test/profile_page_test.dart` mencakup tampilan profil dan statistik.
+
+#### AI Disclosure
+
+- **Tool:** Claude Code (Anthropic).
+- **Penggunaan:** membantu menyusun alur autentikasi SSO berbasis PKCE, service profil, layar profil dan pengisian profil, serta pengujian berbasis `MockClient`.
+- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang.
+
 ### Modul 2 — Posting & Katalog Barang
 
 **Penanggung jawab:** Owen Viriya Chandra
@@ -120,6 +145,42 @@ Endpoint `/api/v1/` diuji di repository web dengan `python manage.py test katalo
 - **Penggunaan:** membantu menyusun service `KatalogApi`, layar katalog dan riwayat transaksi, widget test berbasis `MockClient`, serta endpoint DRF pasangannya di repository web.
 - **Perbaikan manual:** gaya kode disesuaikan dengan Tutorial 7–10 PBP (`StatefulWidget` + `setState`, `FutureBuilder`, `Form`/`validator`, Provider, service API terpisah), lalu hasilnya ditinjau dan diuji dengan `flutter test`.
 - **Keterbatasan:** aturan status transaksi mengikuti aplikasi web, sehingga perubahan aturan perlu dilakukan di backend terlebih dahulu.
+
+### Modul 3 — Chat
+
+**Penanggung jawab:** Axel Sebastian Saragih
+
+**Layar:** `ChatInboxPage` dan `ChatConversationPage` (`lib/screens/chat/`)
+
+**Model dan service:** `ChatConversation`, `ChatMessage` (`lib/models/chat.dart`), `ChatApi` (`lib/services/chat_api.dart`)
+
+**Web service:** Django REST Framework `/api/v1/chat/` pada repository web (lihat [Endpoint modul Chat](#endpoint-django-rest-framework-modul-chat))
+
+#### Fitur
+
+- Inbox menampilkan percakapan, nama barang dan peserta, pesan terakhir, serta jumlah pesan yang belum dibaca.
+- Pengguna dapat membuka percakapan dari inbox, detail barang, atau riwayat transaksi. Percakapan untuk barang dibuat atau digunakan ulang oleh backend.
+- Riwayat pesan menampilkan tanggal, waktu, posisi bubble, serta status baca. Pesan aktif diperbarui setiap 3 detik; pengguna dapat menarik daftar untuk memuat ulang dan mengirim pesan teks hingga 2.000 karakter.
+- Jika peran pengguna belum dapat dipastikan dari detail barang (misalnya detail masih dimuat atau barang sudah dihapus), bubble ditampilkan di tengah tanpa asumsi siapa pengirimnya. Setelah peran diketahui, posisi bubble mengikuti pemilik dan lawan bicara.
+
+#### Keamanan
+
+- Inbox, riwayat, dan pengiriman pesan memerlukan login. `ChatApi` mengirim token `AuthState` sebagai `Authorization: Token <key>`; backend membatasi percakapan dan pesan kepada pesertanya.
+- Respons 401/403 ditangani sebagai kebutuhan login. Validasi isi pesan dan batas panjang tetap diperiksa backend.
+
+#### Pengujian
+
+Test Chat di `test/widget_test.dart` mencakup request `ChatApi`, parsing percakapan/pesan, inbox, pengiriman pesan, serta posisi bubble saat detail barang sedang dimuat atau tidak tersedia.
+
+```bash
+flutter test test/widget_test.dart
+```
+
+#### AI Disclosure
+
+- **Tool:** Copilot GPT-6 Luna
+- **Penggunaan:** membantu implementasi model dan `ChatApi`, inbox dan layar percakapan, widget test untuk alur chat, serta pengujian/testing
+- **Perbaikan manual:** kode ditinjau agar mengikuti pola Flutter dan autentikasi yang digunakan aplikasi, memastikan terhubung dengan DRF pada versi web
 
 ### Modul 4 — Forum
 
@@ -336,8 +397,6 @@ GET https://elvis-sestomi-ui-kembali.pws.cs.ui.ac.id/api/v1/items/<uuid>/
 Aplikasi web UIKembali menggunakan UI Single Sign-On (SSO) melalui CAS. Pada mobile, `LoginScreen` memanggil `AuthState.signIn()`. `AuthApi` membuat verifier PKCE dan nilai `state`, membuka alur SSO, memeriksa nilai `state` pada callback `uikembali://`, lalu menukar kode login melalui `POST /api/v1/auth/token/`. Token disimpan di memori `AuthState` dan dibagikan ke widget melalui Provider; token tidak dipertahankan setelah aplikasi dimulai ulang.
 
 Aksi yang memerlukan login memakai `ensureLoggedIn(context)` untuk membuka layar masuk. Setelah berhasil, pemanggil dapat melanjutkan aksinya. Saat keluar, `AuthState` meminta backend mencabut token lalu menghapus token lokal. Endpoint token dan endpoint fitur yang dilindungi harus sudah tersedia dan menerima autentikasi token DRF pada backend.
-
-Halaman profil saat ini masih menampilkan nilai contoh untuk nama dan informasi pengguna. Autentikasi hanya menyediakan status masuk/keluar; pengambilan serta pengubahan data profil merupakan pekerjaan terpisah.
 
 ### Pengolahan response JSON di Flutter
 
