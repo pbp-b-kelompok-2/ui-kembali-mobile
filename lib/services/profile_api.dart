@@ -20,19 +20,18 @@ class ProfileApiException implements Exception {
 /// Calls the authenticated profile endpoints in `auth_ssoui.api_urls`.
 class ProfileApi {
   ProfileApi({
-    http.Client? client,
-    String? baseUrl,
-    String? Function()? tokenProvider,
-  }) : _client = client ?? http.Client(),
-       _baseUrl = baseUrl ?? apiBaseUrl,
-       _tokenProvider = tokenProvider;
+  http.Client? client,
+  String? baseUrl,
+  this.tokenProvider,
+}) : _client = client ?? http.Client(),
+     _baseUrl = baseUrl ?? apiBaseUrl;
 
   final http.Client _client;
   final String _baseUrl;
-  final String? Function()? _tokenProvider;
+  final String? Function()? tokenProvider;
 
   Map<String, String> _headers({bool hasJsonBody = false}) {
-    final token = _tokenProvider?.call();
+    final token = tokenProvider?.call();
     return {
       'Accept': 'application/json',
       if (hasJsonBody) 'Content-Type': 'application/json',
@@ -91,10 +90,10 @@ class ProfileApi {
   }) async {
     try {
       final fields = <String, String>{
-        if (namaPanggilan != null) 'nama_panggilan': namaPanggilan,
-        if (noHp != null) 'no_hp': noHp,
-        if (titikFavorit != null) 'titik_favorit': titikFavorit,
-        if (bio != null) 'bio': bio,
+        'nama_panggilan': ?namaPanggilan,
+        'no_hp': ?noHp,
+        'titik_favorit': ?titikFavorit,
+        'bio': ?bio,
       };
 
       final http.BaseRequest request;
@@ -147,7 +146,7 @@ class ProfileApi {
     final statusCode = response.statusCode;
     if (statusCode >= 200 && statusCode < 300) return;
 
-    final token = _tokenProvider?.call();
+    final token = tokenProvider?.call();
     final isGuest = token == null || token.isEmpty;
     if (statusCode == 401 || (statusCode == 403 && isGuest)) {
       throw ProfileApiException(
