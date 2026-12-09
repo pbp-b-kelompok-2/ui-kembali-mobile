@@ -10,6 +10,8 @@ class Transaction {
     required this.status,
     required this.item,
     required this.updatedAt,
+    this.reviewId,
+    this.canReview = false,
   });
 
   final String id;
@@ -19,17 +21,27 @@ class Transaction {
   final Item item;
   final DateTime updatedAt;
 
+  /// Only sent by `GET /api/v1/review-report/transactions/`: the ulasan
+  /// already written for this transaction, and whether the user may write one.
+  final String? reviewId;
+  final bool canReview;
+
   bool get isRequester => role == 'requester';
+  bool get isOwner => role == 'owner';
+  bool get isPending => status == 'PENDING';
+  bool get isAccepted => status == 'DITERIMA';
   bool get isOpen => status == 'PENDING' || status == 'DITERIMA';
+  bool get isFinished => status == 'SELESAI';
+  bool get hasReview => reviewId != null;
 
   String get statusLabel => switch (status) {
-        'PENDING' => 'Menunggu balasan',
-        'DITERIMA' => 'Menunggu temu',
-        'SELESAI' => 'Selesai',
-        'DITOLAK' => 'Ditolak',
-        'DIBATALKAN' => 'Dibatalkan',
-        _ => status,
-      };
+    'PENDING' => 'Menunggu balasan',
+    'DITERIMA' => 'Menunggu temu',
+    'SELESAI' => 'Selesai',
+    'DITOLAK' => 'Ditolak',
+    'DIBATALKAN' => 'Dibatalkan',
+    _ => status,
+  };
 
   /// "Membeli dari Raka · 1 Okt 2026", "Dijual kepada Bagas · 2 Sep 2026", …
   String get summary {
@@ -50,6 +62,8 @@ class Transaction {
       status: json['status'] as String,
       item: Item.fromJson(json['item'] as Map<String, dynamic>),
       updatedAt: DateTime.parse(json['updated_at'] as String).toLocal(),
+      reviewId: json['review_id'] as String?,
+      canReview: json['can_review'] as bool? ?? false,
     );
   }
 }
@@ -78,7 +92,21 @@ class TransactionPage {
   }
 }
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
 
 /// "1 Okt 2026"
-String formatDate(DateTime date) => '${date.day} ${_months[date.month - 1]} ${date.year}';
+String formatDate(DateTime date) =>
+    '${date.day} ${_months[date.month - 1]} ${date.year}';
