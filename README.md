@@ -241,7 +241,7 @@ Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibula
 
 ### Endpoint Django REST Framework (modul Forum)
 
-API Forum berada pada prefix `/api/forum/`. Operasi baca bersifat publik; operasi tulis memerlukan autentikasi session Django. Endpoint DRF Forum sudah ditambahkan pada source web checkout, tetapi perubahan backend tersebut perlu ikut dirilis ke server agar aplikasi mobile dapat memakainya.
+API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi session Django.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
