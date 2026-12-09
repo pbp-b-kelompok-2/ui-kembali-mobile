@@ -453,19 +453,42 @@ class _EditableField extends StatelessWidget {
   final String? Function(String?)? validator;
 
   @override
-  Widget build(BuildContext context) => _FieldContainer(
-        child: TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          validator: validator,
-          style: const TextStyle(color: AppColors.inkSoft, fontSize: 14),
-          decoration: const InputDecoration(
-            border: InputBorder.none,
-            errorBorder: InputBorder.none,
-            focusedErrorBorder: InputBorder.none,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
+  Widget build(BuildContext context) => FormField<String>(
+        initialValue: controller.text,
+        validator: validator,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        builder: (state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _FieldContainer(
+              child: TextField(
+                controller: controller,
+                keyboardType: keyboardType,
+                onChanged: state.didChange,
+                style: const TextStyle(color: AppColors.inkSoft, fontSize: 14),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 18,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  state.errorText ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       );
 }

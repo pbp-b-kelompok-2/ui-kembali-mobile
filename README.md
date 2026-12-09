@@ -85,6 +85,10 @@ Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada 
 - `ProfileApi` menggunakan endpoint `/api/v1/auth/profile/`, `/api/v1/auth/profile/edit/`, dan `/api/v1/auth/profile/fill/`.
 
 #### Pengujian
+```bash
+flutter test test/user_profile_auth_test.dart
+flutter test test/profile_page_test.dart
+```
 
 `test/user_profile_auth_test.dart` mencakup parsing dan serialisasi profil, request profil terautentikasi, pengubahan dan pengisian profil, unggah foto, serta pengelolaan sesi. `test/profile_page_test.dart` mencakup tampilan profil dan statistik.
 
@@ -92,7 +96,7 @@ Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada 
 
 - **Tool:** Codex GPT-6-Luna.
 - **Penggunaan:** membantu menyusun alur autentikasi SSO berbasis PKCE, service profil, layar profil dan pengisian profil, serta pengujian berbasis `MockClient`.
-- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini (mengikuti Tutorial 7–10: `Form`/`validator`, Provider, dan pemisahan service API), kemudian ditinjau oleh pengembang.
+- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang. Penggunaan tools dan layout yang digunakan disesuaikan dengan Tutorial 7 - 10 (Form/Validator, FutureBuilder, RefreshIndicator)
 
 ### Modul 2 — Posting & Katalog Barang
 
@@ -198,6 +202,7 @@ flutter test test/widget_test.dart
 - Daftar dan detail diskusi dengan pencarian, filter kategori, pengurutan, dan paginasi.
 - Membuat dan mengedit postingan; menghapus postingan milik sendiri.
 - Like dan simpan postingan, dengan status serta jumlah like yang dimuat dari API.
+- Melihat daftar postingan yang tersimpan setelah login.
 - Membuat komentar dan balasan bertingkat, serta mengedit atau menghapus komentar milik sendiri.
 - Membuka gambar dan lampiran dari detail diskusi.
 - Aksi tulis memeriksa login melalui alur autentikasi mobile. Request mengirim token DRF dari `AuthState` lewat `Authorization: Token <key>`; aturan kepemilikan tetap diperiksa backend.
@@ -341,6 +346,7 @@ API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedang
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
 | `GET` | `/api/forum/posts/` | Daftar diskusi; menerima parameter pencarian `search`. | Publik |
+| `GET` | `/api/forum/posts/saved/` | Daftar diskusi yang disimpan oleh pengguna. | Login |
 | `GET` | `/api/forum/posts/<id>/` | Detail diskusi. | Publik |
 | `POST` | `/api/forum/posts/` | Membuat diskusi. | Login |
 | `PATCH`, `DELETE` | `/api/forum/posts/<id>/` | Mengubah atau menghapus diskusi sendiri. | Login, pemilik |

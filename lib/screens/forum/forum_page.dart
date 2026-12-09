@@ -34,6 +34,7 @@ class _ForumPageState extends State<ForumPage> {
   String _search = '';
   String _selectedCategory = '';
   String _selectedSort = 'newest';
+  bool _showSavedOnly = false;
   int _currentPage = 1;
   String? _currentUsername;
   String? _observedToken;
@@ -57,7 +58,9 @@ class _ForumPageState extends State<ForumPage> {
     setState(() {
       _search = nextSearch;
       _currentPage = 1;
-      _posts = _api.fetchPosts(search: nextSearch);
+      _posts = _showSavedOnly
+          ? _api.fetchSavedPosts(search: nextSearch)
+          : _api.fetchPosts(search: nextSearch);
     });
   }
 
@@ -88,7 +91,9 @@ class _ForumPageState extends State<ForumPage> {
   }
 
   Future<void> _refresh() async {
-    final future = _api.fetchPosts(search: _search);
+    final future = _showSavedOnly
+        ? _api.fetchSavedPosts(search: _search)
+        : _api.fetchPosts(search: _search);
     setState(() => _posts = future);
     try {
       await future;
@@ -103,7 +108,12 @@ class _ForumPageState extends State<ForumPage> {
     if (token != _observedToken) {
       _observedToken = token;
       _currentUsername = null;
-      if (token != null) _loadUsername(token);
+      if (token != null) {
+        _loadUsername(token);
+      } else if (_showSavedOnly) {
+        _showSavedOnly = false;
+        _posts = _api.fetchPosts(search: _search);
+      }
     }
     return Scaffold(
       appBar: AppBar(
@@ -116,12 +126,12 @@ class _ForumPageState extends State<ForumPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _openCreatePost,
+        tooltip: 'Buat postingan',
         backgroundColor: AppColors.yellow,
         foregroundColor: AppColors.ink,
-        icon: const Icon(Icons.add),
-        label: const Text('Buat postingan'),
+        child: const Icon(Icons.add),
       ),
       body: FutureBuilder<List<ForumPost>>(
         future: _posts,
@@ -244,6 +254,18 @@ class _ForumPageState extends State<ForumPage> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(_showSavedOnly),
+                  initialValue: _showSavedOnly ? 'saved' : 'all',
+                  decoration: _forumInputDecoration('Daftar posting'),
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('Semua posting')),
+                    DropdownMenuItem(value: 'saved', child: Text('Tersimpan')),
+                  ],
+                  onChanged: (value) =>
+                      unawaited(_setSavedFilter(value == 'saved')),
+                ),
                 const SizedBox(height: 16),
                 if (snapshot.connectionState == ConnectionState.waiting)
                   const Padding(
@@ -263,18 +285,25 @@ class _ForumPageState extends State<ForumPage> {
                   _ForumMessage(
                     icon: Icons.forum_outlined,
                     message: allPosts.isEmpty && _search.isEmpty
-                        ? 'Belum ada diskusi.'
+                        ? (_showSavedOnly
+                              ? 'Belum ada postingan tersimpan.'
+                              : 'Belum ada diskusi.')
                         : 'Tidak ada diskusi yang cocok dengan filter.',
-                    actionLabel: _selectedCategory.isEmpty && _search.isEmpty
+                    actionLabel: _selectedCategory.isEmpty &&
+                            _search.isEmpty &&
+                            !_showSavedOnly
                         ? null
                         : 'Reset filter',
-                    onAction: _selectedCategory.isEmpty && _search.isEmpty
+                    onAction: _selectedCategory.isEmpty &&
+                            _search.isEmpty &&
+                            !_showSavedOnly
                         ? null
                         : () {
                             _searchController.clear();
                             setState(() {
                               _selectedCategory = '';
                               _selectedSort = 'newest';
+                              _showSavedOnly = false;
                               _currentPage = 1;
                             });
                             _load(search: '');
@@ -334,6 +363,21 @@ class _ForumPageState extends State<ForumPage> {
     } catch (_) {
       // Ownership controls stay hidden if the current account cannot be loaded.
     }
+  }
+
+  Future<void> _setSavedFilter(bool showSaved) async {
+    if (showSaved && !await ensureLoggedIn(context)) {
+      if (mounted) setState(() {});
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _showSavedOnly = showSaved;
+      _currentPage = 1;
+      _posts = showSaved
+          ? _api.fetchSavedPosts(search: _search)
+          : _api.fetchPosts(search: _search);
+    });
   }
 
   void _changePage(int page) {
