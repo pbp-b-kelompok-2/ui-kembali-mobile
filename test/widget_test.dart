@@ -41,7 +41,7 @@ class _Recorder {
 /// Same setup as main.dart: AuthState sits above the app. Tests start
 /// logged in, so ensureLoggedIn() does not open the SSO login screen.
 Widget _app(Widget home) => ChangeNotifierProvider(
-  create: (_) => AuthState(initialToken: 'test-token'),
+  create: (_) => AuthState(initialToken: 'test-token')..setProfileComplete(true),
   child: MaterialApp(theme: buildAppTheme(), home: home),
 );
 
@@ -385,6 +385,52 @@ void main() {
 
       expect(find.text('Chat barang'), findsOneWidget);
       expect(find.text('Tulis pesan...'), findsOneWidget);
+    });
+
+    testWidgets('finished transaction detail forwards chatApi with token', (tester) async {
+      _phone(tester);
+      final conversation = {
+        'id': 'conversation-1',
+        'item_id': 'a1',
+        'item_name': 'Kipas Meja Cosmos 9 inci',
+        'buyer': 'Axel',
+        'seller': 'Raka Adiputra',
+        'latest_message': null,
+        'unread_count': 0,
+        'updated_at': '2026-10-01T05:00:00Z',
+      };
+      final chatHeaders = <Map<String, String>>[];
+      final chatApi = ChatApi(
+        baseUrl: 'http://test',
+        tokenProvider: () => 'test-token',
+        client: MockClient((request) async {
+          chatHeaders.add(request.headers);
+          if (request.method == 'POST') {
+            return http.Response(jsonEncode(conversation), 201);
+          }
+          return http.Response(jsonEncode({'messages': []}), 200);
+        }),
+      );
+      final finished = txRow(status: 'SELESAI');
+      final api = KatalogApi(
+        baseUrl: 'http://test',
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/transactions/')) {
+            return http.Response(jsonEncode({'count': 1, 'page': 1, 'num_pages': 1, 'results': [finished]}), 200);
+          }
+          return http.Response(jsonEncode(finished['item']), 200);
+        }),
+      );
+
+      await tester.pumpWidget(_app(TransactionHistoryPage(api: api, chatApi: chatApi)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lihat detail transaksi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chat pemilik'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chat barang'), findsOneWidget);
+      expect(chatHeaders.first['Authorization'], 'Token test-token');
     });
   });
 

@@ -143,7 +143,7 @@ class _FakeServer {
 }
 
 Widget _app(Widget home) => ChangeNotifierProvider(
-  create: (_) => AuthState(initialToken: 'test-token'),
+  create: (_) => AuthState(initialToken: 'test-token')..setProfileComplete(true),
   child: MaterialApp(theme: buildAppTheme(), home: home),
 );
 
