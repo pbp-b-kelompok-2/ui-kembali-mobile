@@ -121,6 +121,39 @@ Endpoint `/api/v1/` diuji di repository web dengan `python manage.py test katalo
 - **Perbaikan manual:** gaya kode disesuaikan dengan Tutorial 7–10 PBP (`StatefulWidget` + `setState`, `FutureBuilder`, `Form`/`validator`, Provider, service API terpisah), lalu hasilnya ditinjau dan diuji dengan `flutter test`.
 - **Keterbatasan:** aturan status transaksi mengikuti aplikasi web, sehingga perubahan aturan perlu dilakukan di backend terlebih dahulu.
 
+### Modul 4 — Forum
+
+**Penanggung jawab:** Dimas Bayu Nugroho
+
+**Layar:** `ForumPage`, `ForumDetailPage`, `ForumCreatePage` (`lib/screens/forum/forum_page.dart`)
+
+**Model dan service:** `ForumPost`, `ForumComment`, `ForumAttachment` (`lib/models/forum_post.dart`), `ForumApi` (`lib/services/forum_api.dart`)
+
+**Web service:** Django REST Framework `/api/forum/` pada repository web (lihat [Endpoint modul Forum](#endpoint-django-rest-framework-modul-forum)).
+
+#### Fitur
+
+- Daftar dan detail diskusi dengan pencarian, filter kategori, pengurutan, dan paginasi.
+- Membuat dan mengedit postingan; menghapus postingan milik sendiri.
+- Like dan simpan postingan, dengan status serta jumlah like yang dimuat dari API.
+- Membuat komentar dan balasan bertingkat, serta mengedit atau menghapus komentar milik sendiri.
+- Membuka gambar dan lampiran dari detail diskusi.
+- Aksi tulis memeriksa login melalui alur autentikasi mobile. Request mengirim token DRF dari `AuthState` lewat `Authorization: Token <key>`; aturan kepemilikan tetap diperiksa backend.
+
+#### Pengujian
+
+`test/forum_test.dart` memakai `MockClient` untuk memeriksa parsing postingan, header token pada request tulis (buat, like, simpan, edit, dan hapus postingan/komentar), serta tampilan daftar postingan.
+
+```bash
+flutter test test/forum_test.dart   # modul Forum
+```
+
+#### AI Disclosure
+
+- **Tool:** OpenAI Codex.
+- **Penggunaan:** membantu implementasi integrasi token DRF, aksi Forum, pengelolaan postingan dan komentar, serta test API dan widget berdasarkan endpoint Forum pada repository web.
+- **Perbaikan manual:** alur login dan izin kepemilikan diselaraskan dengan `AuthState`, `ensureLoggedIn`, dan validasi backend; perubahan ditinjau dan diverifikasi melalui test modul Forum.
+
 ### Modul 5 — Review & Report
 
 **Penanggung jawab:** Muhammad Rifky Padjri

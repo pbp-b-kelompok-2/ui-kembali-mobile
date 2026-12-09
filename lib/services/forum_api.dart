@@ -6,18 +6,22 @@ import '../config.dart';
 import '../models/forum_post.dart';
 
 class ForumApiException implements Exception {
-  const ForumApiException(this.message);
+  const ForumApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;
 }
 
 class ForumApi {
-  ForumApi({http.Client? client, String? baseUrl, String? Function()? tokenProvider})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? apiBaseUrl,
-        _tokenProvider = tokenProvider;
+  ForumApi({
+    http.Client? client,
+    String? baseUrl,
+    String? Function()? tokenProvider,
+  }) : _client = client ?? http.Client(),
+       _baseUrl = baseUrl ?? apiBaseUrl,
+       _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
@@ -66,12 +70,15 @@ class ForumApi {
         }),
       );
       if (response.statusCode == 401 || response.statusCode == 403) {
-        throw const ForumApiException(
+        throw ForumApiException(
           'Silakan masuk terlebih dahulu untuk membuat postingan.',
+          statusCode: response.statusCode,
         );
       }
       if (response.statusCode != 201) {
-        throw ForumApiException('Postingan gagal dibuat (HTTP ${response.statusCode}).');
+        throw ForumApiException(
+          'Postingan gagal dibuat (HTTP ${response.statusCode}).',
+        );
       }
       return ForumPost.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
@@ -85,10 +92,34 @@ class ForumApi {
     }
   }
 
-  Future<List<ForumComment>> fetchComments(int postId) async {
-    final data = await _get(
-      _uri('/api/forum/comments/', {'post': '$postId'}),
+  Future<ForumPost> updatePost({
+    required int id,
+    required String title,
+    required String content,
+    required String category,
+  }) async {
+    final data = await _mutate(
+      'PATCH',
+      _uri('/api/forum/posts/$id/'),
+      body: {'title': title, 'content': content, 'category': category},
     );
+    return ForumPost.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deletePost(int id) async {
+    await _mutate('DELETE', _uri('/api/forum/posts/$id/'));
+  }
+
+  Future<void> togglePostLike(int id) async {
+    await _mutate('POST', _uri('/api/forum/posts/$id/like/'));
+  }
+
+  Future<void> togglePostSave(int id) async {
+    await _mutate('POST', _uri('/api/forum/posts/$id/save/'));
+  }
+
+  Future<List<ForumComment>> fetchComments(int postId) async {
+    final data = await _get(_uri('/api/forum/comments/', {'post': '$postId'}));
     return _asList(data)
         .map((item) => ForumComment.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -106,20 +137,79 @@ class ForumApi {
         body: jsonEncode({
           'post': postId,
           'content': content,
-          if (parentId != null) 'parent': parentId,
+          'parent': ?parentId,
         }),
       );
       if (response.statusCode == 401 || response.statusCode == 403) {
-        throw const ForumApiException(
+        throw ForumApiException(
           'Silakan masuk terlebih dahulu untuk mengirim komentar.',
+          statusCode: response.statusCode,
         );
       }
       if (response.statusCode != 201) {
-        throw ForumApiException('Komentar gagal dikirim (HTTP ${response.statusCode}).');
+        throw ForumApiException(
+          'Komentar gagal dikirim (HTTP ${response.statusCode}).',
+        );
       }
       return ForumComment.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
+    } on ForumApiException {
+      rethrow;
+    } on FormatException {
+      throw const ForumApiException('Respons server bukan JSON yang valid.');
+    } catch (_) {
+      throw const ForumApiException('Tidak bisa terhubung ke server Forum.');
+    }
+  }
+
+  Future<ForumComment> updateComment({
+    required int id,
+    required String content,
+  }) async {
+    final data = await _mutate(
+      'PATCH',
+      _uri('/api/forum/comments/$id/'),
+      body: {'content': content},
+    );
+    return ForumComment.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteComment(int id) async {
+    await _mutate('DELETE', _uri('/api/forum/comments/$id/'));
+  }
+
+  Future<dynamic> _mutate(
+    String method,
+    Uri uri, {
+    Map<String, dynamic>? body,
+  }) async {
+    try {
+      final headers = _headers(hasJsonBody: body != null);
+      final encodedBody = body == null ? null : jsonEncode(body);
+      final response = switch (method) {
+        'POST' => await _client.post(uri, headers: headers, body: encodedBody),
+        'PATCH' => await _client.patch(
+          uri,
+          headers: headers,
+          body: encodedBody,
+        ),
+        'DELETE' => await _client.delete(uri, headers: headers),
+        _ => throw ArgumentError.value(method, 'method'),
+      };
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw ForumApiException(
+          'Silakan masuk atau periksa izin akunmu.',
+          statusCode: response.statusCode,
+        );
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ForumApiException(
+          'Permintaan Forum gagal (HTTP ${response.statusCode}).',
+        );
+      }
+      if (response.bodyBytes.isEmpty) return null;
+      return jsonDecode(utf8.decode(response.bodyBytes));
     } on ForumApiException {
       rethrow;
     } on FormatException {
@@ -139,10 +229,7 @@ class ForumApi {
 
   Future<Map<String, dynamic>> _get(Uri uri) async {
     try {
-      final response = await _client.get(
-        uri,
-        headers: _headers(),
-      );
+      final response = await _client.get(uri, headers: _headers());
       if (response.statusCode == 404) {
         throw const ForumApiException('Diskusi tidak ditemukan.');
       }

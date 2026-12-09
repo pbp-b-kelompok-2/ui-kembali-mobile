@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../config.dart';
 import '../../models/forum_post.dart';
 import '../../services/forum_api.dart';
+import '../../services/auth_state.dart';
+import '../../services/profile_api.dart';
 import '../../theme.dart';
 import '../../widgets/auth_guard.dart';
 
@@ -31,6 +33,8 @@ class _ForumPageState extends State<ForumPage> {
   String _selectedCategory = '';
   String _selectedSort = 'newest';
   int _currentPage = 1;
+  String? _currentUsername;
+  String? _observedToken;
 
   @override
   void initState() {
@@ -68,6 +72,19 @@ class _ForumPageState extends State<ForumPage> {
     if (created == true && mounted) _load(search: '');
   }
 
+  Future<void> _openPost(ForumPost post) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ForumDetailPage(
+          api: _api,
+          post: post,
+          currentUsername: _currentUsername,
+        ),
+      ),
+    );
+    if (changed == true && mounted) _load(search: _search);
+  }
+
   Future<void> _refresh() async {
     final future = _api.fetchPosts(search: _search);
     setState(() => _posts = future);
@@ -80,6 +97,12 @@ class _ForumPageState extends State<ForumPage> {
 
   @override
   Widget build(BuildContext context) {
+    final token = context.watch<AuthState>().token;
+    if (token != _observedToken) {
+      _observedToken = token;
+      _currentUsername = null;
+      if (token != null) _loadUsername(token);
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Forum Komunitas'),
@@ -103,8 +126,11 @@ class _ForumPageState extends State<ForumPage> {
         builder: (context, snapshot) {
           final allPosts = snapshot.data ?? const <ForumPost>[];
           final posts = allPosts
-              .where((post) =>
-                  _selectedCategory.isEmpty || post.category == _selectedCategory)
+              .where(
+                (post) =>
+                    _selectedCategory.isEmpty ||
+                    post.category == _selectedCategory,
+              )
               .toList();
           posts.sort((a, b) {
             if (_selectedSort == 'popular') {
@@ -167,11 +193,14 @@ class _ForumPageState extends State<ForumPage> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _selectedCategory,
+                        initialValue: _selectedCategory,
                         isExpanded: true,
                         decoration: _forumInputDecoration('Topik'),
                         items: [
-                          const DropdownMenuItem(value: '', child: Text('Semua topik')),
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Semua topik'),
+                          ),
                           ...forumCategoryLabels.entries.map(
                             (entry) => DropdownMenuItem(
                               value: entry.key,
@@ -188,13 +217,22 @@ class _ForumPageState extends State<ForumPage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _selectedSort,
+                        initialValue: _selectedSort,
                         isExpanded: true,
                         decoration: _forumInputDecoration('Urutkan'),
                         items: const [
-                          DropdownMenuItem(value: 'newest', child: Text('Terbaru')),
-                          DropdownMenuItem(value: 'oldest', child: Text('Terlama')),
-                          DropdownMenuItem(value: 'popular', child: Text('Terpopuler')),
+                          DropdownMenuItem(
+                            value: 'newest',
+                            child: Text('Terbaru'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'oldest',
+                            child: Text('Terlama'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'popular',
+                            child: Text('Terpopuler'),
+                          ),
                         ],
                         onChanged: (value) => setState(() {
                           _selectedSort = value ?? 'newest';
@@ -246,11 +284,7 @@ class _ForumPageState extends State<ForumPage> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: _ForumPostCard(
                         post: post,
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ForumDetailPage(api: _api, post: post),
-                          ),
-                        ),
+                        onTap: () => _openPost(post),
                       ),
                     ),
                   ),
@@ -288,6 +322,18 @@ class _ForumPageState extends State<ForumPage> {
     );
   }
 
+  Future<void> _loadUsername(String token) async {
+    try {
+      final profile = await ProfileApi(tokenProvider: () => token)
+          .fetchProfile();
+      if (mounted && _observedToken == token) {
+        setState(() => _currentUsername = profile.username);
+      }
+    } catch (_) {
+      // Ownership controls stay hidden if the current account cannot be loaded.
+    }
+  }
+
   void _changePage(int page) {
     setState(() => _currentPage = page);
     _scrollController.animateTo(
@@ -323,7 +369,10 @@ class _ForumPostCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.greenTint,
                       borderRadius: BorderRadius.circular(20),
@@ -341,7 +390,10 @@ class _ForumPostCard extends StatelessWidget {
                   if (post.createdAt != null)
                     Text(
                       _shortDate(post.createdAt!),
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                      ),
                     ),
                 ],
               ),
@@ -365,28 +417,52 @@ class _ForumPostCard extends StatelessWidget {
               ),
               if (post.attachments.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                _ForumMediaGallery(attachments: post.attachments, compact: true),
+                _ForumMediaGallery(
+                  attachments: post.attachments,
+                  compact: true,
+                ),
               ],
               const SizedBox(height: 14),
               Row(
                 children: [
-                  const Icon(Icons.person_outline, size: 16, color: AppColors.muted),
+                  const Icon(
+                    Icons.person_outline,
+                    size: 16,
+                    color: AppColors.muted,
+                  ),
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
                       post.author,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.inkSoft, fontSize: 12),
+                      style: const TextStyle(
+                        color: AppColors.inkSoft,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                  const Icon(Icons.favorite_border, size: 16, color: AppColors.inkSoft),
+                  const Icon(
+                    Icons.favorite_border,
+                    size: 16,
+                    color: AppColors.inkSoft,
+                  ),
                   const SizedBox(width: 4),
-                  Text('${post.likeCount}', style: const TextStyle(fontSize: 12)),
+                  Text(
+                    '${post.likeCount}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                   const SizedBox(width: 12),
-                  const Icon(Icons.mode_comment_outlined, size: 16, color: AppColors.inkSoft),
+                  const Icon(
+                    Icons.mode_comment_outlined,
+                    size: 16,
+                    color: AppColors.inkSoft,
+                  ),
                   const SizedBox(width: 4),
-                  Text('${post.commentCount}', style: const TextStyle(fontSize: 12)),
+                  Text(
+                    '${post.commentCount}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ],
               ),
             ],
@@ -398,9 +474,10 @@ class _ForumPostCard extends StatelessWidget {
 }
 
 class ForumCreatePage extends StatefulWidget {
-  const ForumCreatePage({super.key, required this.api});
+  const ForumCreatePage({super.key, required this.api, this.post});
 
   final ForumApi api;
+  final ForumPost? post;
 
   @override
   State<ForumCreatePage> createState() => _ForumCreatePageState();
@@ -413,6 +490,17 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
   String _category = 'TANYA';
   bool _submitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final post = widget.post;
+    if (post != null) {
+      _titleController.text = post.title;
+      _contentController.text = post.content;
+      _category = post.category;
+    }
+  }
 
   @override
   void dispose() {
@@ -429,13 +517,27 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
       _error = null;
     });
     try {
-      await widget.api.createPost(
-        title: _titleController.text.trim(),
-        content: _contentController.text.trim(),
-        category: _category,
-      );
+      final title = _titleController.text.trim();
+      final content = _contentController.text.trim();
+      if (widget.post == null) {
+        await widget.api.createPost(
+          title: title,
+          content: content,
+          category: _category,
+        );
+      } else {
+        await widget.api.updatePost(
+          id: widget.post!.id,
+          title: title,
+          content: content,
+          category: _category,
+        );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } on ForumApiException catch (error) {
+      if ((error.statusCode == 401 || error.statusCode == 403) && mounted) {
+        await ensureLoggedIn(context);
+      }
       if (mounted) setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -445,18 +547,20 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Buat posting')),
+      appBar: AppBar(
+        title: Text(widget.post == null ? 'Buat posting' : 'Edit posting'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           children: [
             Text(
-              'Mulai percakapan baru',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: AppColors.ink,
-                    fontWeight: FontWeight.w800,
-                  ),
+              widget.post == null
+                  ? 'Mulai percakapan baru'
+                  : 'Perbarui diskusi',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -467,13 +571,15 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
             const _ForumFieldLabel('Kategori'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _category,
+              initialValue: _category,
               decoration: _forumInputDecoration('Pilih kategori'),
               items: forumCategoryLabels.entries
-                  .map((entry) => DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ))
+                  .map(
+                    (entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                  )
                   .toList(),
               onChanged: (value) {
                 if (value != null) setState(() => _category = value);
@@ -499,7 +605,9 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
               minLines: 7,
               maxLines: 10,
               textCapitalization: TextCapitalization.sentences,
-              decoration: _forumInputDecoration('Ceritakan hal yang ingin kamu diskusikan'),
+              decoration: _forumInputDecoration(
+                'Ceritakan hal yang ingin kamu diskusikan',
+              ),
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Isi diskusi wajib diisi.'
                   : null,
@@ -521,7 +629,11 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
                       height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Publikasikan postingan'),
+                  : Text(
+                      widget.post == null
+                          ? 'Publikasikan postingan'
+                          : 'Simpan perubahan',
+                    ),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
@@ -542,34 +654,37 @@ class _ForumFieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.ink,
-          fontWeight: FontWeight.w700,
-        ),
-      );
+    label,
+    style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
+  );
 }
 
 InputDecoration _forumInputDecoration(String hint) => InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: AppColors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.line),
-      ),
-    );
+  hintText: hint,
+  filled: true,
+  fillColor: AppColors.surface,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: const BorderSide(color: AppColors.line),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: const BorderSide(color: AppColors.line),
+  ),
+);
 
 class ForumDetailPage extends StatefulWidget {
-  const ForumDetailPage({super.key, required this.api, required this.post});
+  const ForumDetailPage({
+    super.key,
+    required this.api,
+    required this.post,
+    this.currentUsername,
+  });
 
   final ForumApi api;
   final ForumPost post;
+  final String? currentUsername;
 
   @override
   State<ForumDetailPage> createState() => _ForumDetailPageState();
@@ -584,11 +699,19 @@ class _ForumDetailPageState extends State<ForumDetailPage> {
   int? _replyTo;
   String? _replyToAuthor;
   bool _sendingComment = false;
+  bool _postActionBusy = false;
   String? _commentError;
+  String? _currentUsername;
+  String? _observedToken;
 
   @override
   void initState() {
     super.initState();
+    _currentUsername = widget.currentUsername;
+    _observedToken = context.read<AuthState>().token;
+    if (_currentUsername == null && _observedToken != null) {
+      _loadCurrentUsername(_observedToken!);
+    }
     _detail = widget.api.fetchPost(widget.post.id);
     _comments = widget.api.fetchComments(widget.post.id);
   }
@@ -623,12 +746,168 @@ class _ForumDetailPageState extends State<ForumDetailPage> {
         _detail = widget.api.fetchPost(widget.post.id);
       });
     } on ForumApiException catch (error) {
-      if (error.message.toLowerCase().contains('masuk terlebih dahulu')) {
-        await _openLogin();
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        await ensureLoggedIn(context);
       }
       if (mounted) setState(() => _commentError = error.message);
     } finally {
       if (mounted) setState(() => _sendingComment = false);
+    }
+  }
+
+  void _reloadPostAndComments() {
+    setState(() {
+      _detail = widget.api.fetchPost(widget.post.id);
+      _comments = widget.api.fetchComments(widget.post.id);
+    });
+  }
+
+  Future<void> _togglePostLike() async {
+    if (!await ensureLoggedIn(context) || !mounted || _postActionBusy) return;
+    setState(() => _postActionBusy = true);
+    try {
+      await widget.api.togglePostLike(widget.post.id);
+      if (mounted) _reloadPostAndComments();
+    } on ForumApiException catch (error) {
+      if ((error.statusCode == 401 || error.statusCode == 403) && mounted) {
+        await ensureLoggedIn(context);
+      }
+      if (mounted) _showActionError(error.message);
+    } finally {
+      if (mounted) setState(() => _postActionBusy = false);
+    }
+  }
+
+  Future<void> _togglePostSave() async {
+    if (!await ensureLoggedIn(context) || !mounted || _postActionBusy) return;
+    setState(() => _postActionBusy = true);
+    try {
+      await widget.api.togglePostSave(widget.post.id);
+      if (mounted) _reloadPostAndComments();
+    } on ForumApiException catch (error) {
+      if ((error.statusCode == 401 || error.statusCode == 403) && mounted) {
+        await ensureLoggedIn(context);
+      }
+      if (mounted) _showActionError(error.message);
+    } finally {
+      if (mounted) setState(() => _postActionBusy = false);
+    }
+  }
+
+  Future<void> _editPost(ForumPost post) async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ForumCreatePage(api: widget.api, post: post),
+      ),
+    );
+    if (updated == true && mounted) _reloadPostAndComments();
+  }
+
+  Future<void> _deletePost() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final confirmed = await _confirmDelete('postingan');
+    if (!confirmed || !mounted) return;
+    try {
+      await widget.api.deletePost(widget.post.id);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ForumApiException catch (error) {
+      if ((error.statusCode == 401 || error.statusCode == 403) && mounted) {
+        await ensureLoggedIn(context);
+      }
+      if (mounted) _showActionError(error.message);
+    }
+  }
+
+  Future<void> _editComment(ForumComment comment) async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final content = await _editTextDialog('Edit komentar', comment.content);
+    if (content == null || !mounted) return;
+    try {
+      await widget.api.updateComment(id: comment.id, content: content);
+      if (mounted) _reloadPostAndComments();
+    } on ForumApiException catch (error) {
+      if ((error.statusCode == 401 || error.statusCode == 403) && mounted) {
+        await ensureLoggedIn(context);
+      }
+      if (mounted) _showActionError(error.message);
+    }
+  }
+
+  Future<void> _deleteComment(ForumComment comment) async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final confirmed = await _confirmDelete('komentar');
+    if (!confirmed || !mounted) return;
+    try {
+      await widget.api.deleteComment(comment.id);
+      if (mounted) _reloadPostAndComments();
+    } on ForumApiException catch (error) {
+      if ((error.statusCode == 401 || error.statusCode == 403) && mounted) {
+        await ensureLoggedIn(context);
+      }
+      if (mounted) _showActionError(error.message);
+    }
+  }
+
+  Future<bool> _confirmDelete(String target) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Hapus $target?'),
+          content: Text('Tindakan ini tidak dapat dibatalkan.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<String?> _editTextDialog(String title, String initialValue) async {
+    final controller = TextEditingController(text: initialValue);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: controller, minLines: 3, maxLines: 7),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = controller.text.trim();
+              if (text.isNotEmpty) Navigator.pop(context, text);
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return value;
+  }
+
+  void _showActionError(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _loadCurrentUsername(String token) async {
+    try {
+      final profile = await ProfileApi(tokenProvider: () => token)
+          .fetchProfile();
+      if (mounted && _observedToken == token) {
+        setState(() => _currentUsername = profile.username);
+      }
+    } catch (_) {
+      // Keep owner controls hidden if profile lookup fails.
     }
   }
 
@@ -652,23 +931,14 @@ class _ForumDetailPageState extends State<ForumDetailPage> {
     });
   }
 
-  Future<void> _openLogin() async {
-    final loginUri = Uri.parse('$apiBaseUrl/auth/login/').replace(
-      queryParameters: const {'next': '/forum/'},
-    );
-    final opened = await launchUrl(
-      loginUri,
-      mode: LaunchMode.platformDefault,
-    );
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Halaman login tidak dapat dibuka.')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final token = context.watch<AuthState>().token;
+    if (token != _observedToken) {
+      _observedToken = token;
+      _currentUsername = null;
+      if (token != null) _loadCurrentUsername(token);
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Diskusi')),
       body: FutureBuilder<ForumPost>(
@@ -689,193 +959,270 @@ class _ForumDetailPageState extends State<ForumDetailPage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.greenTint,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Text(
-                forumCategoryLabels[post.category] ?? 'Lainnya',
-                style: const TextStyle(
-                  color: AppColors.greenDark,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.greenTint,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Text(
+                    forumCategoryLabels[post.category] ?? 'Lainnya',
+                    style: const TextStyle(
+                      color: AppColors.greenDark,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            post.title,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              const SizedBox(height: 18),
+              Text(
+                post.title,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: AppColors.ink,
                   fontWeight: FontWeight.w800,
                 ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: AppColors.greenTint,
-                child: Text(
-                  post.author.isEmpty ? '?' : post.author[0].toUpperCase(),
-                  style: const TextStyle(color: AppColors.greenDark, fontWeight: FontWeight.w700),
-                ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(post.author, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.greenTint,
+                    child: Text(
+                      post.author.isEmpty ? '?' : post.author[0].toUpperCase(),
+                      style: const TextStyle(
+                        color: AppColors.greenDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      post.author,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if (post.createdAt != null)
+                    Text(
+                      _shortDate(post.createdAt!),
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
               ),
-              if (post.createdAt != null)
-                Text(
-                  _shortDate(post.createdAt!),
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Card(
-            margin: EdgeInsets.zero,
-            color: AppColors.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Text(post.content, style: const TextStyle(color: AppColors.ink, height: 1.5)),
-            ),
-          ),
-          if (post.attachments.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _ForumMediaGallery(attachments: post.attachments),
-          ],
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Text('Komentar', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(width: 8),
-              Text('(${post.commentCount})', style: const TextStyle(color: AppColors.inkSoft)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          FutureBuilder<List<ForumComment>>(
-            future: _comments,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              if (snapshot.hasError) {
-                return Text(
-                  snapshot.error is ForumApiException
-                      ? (snapshot.error! as ForumApiException).message
-                      : 'Komentar belum dapat dimuat.',
-                  style: const TextStyle(color: AppColors.inkSoft),
-                );
-              }
-              final comments = snapshot.data ?? const <ForumComment>[];
-              if (comments.isEmpty) {
-                return const Text(
-                  'Belum ada komentar.',
-                  style: TextStyle(color: AppColors.inkSoft),
-                );
-              }
-              final commentsById = <int, ForumComment>{
-                for (final comment in comments) comment.id: comment,
-              };
-              final repliesByParent = <int, List<ForumComment>>{};
-              for (final comment in comments) {
-                final parentId = comment.parentId;
-                if (parentId != null && commentsById.containsKey(parentId)) {
-                  repliesByParent.putIfAbsent(parentId, () => []).add(comment);
-                }
-              }
-              final roots = comments
-                  .where((comment) =>
-                      comment.parentId == null ||
-                      !commentsById.containsKey(comment.parentId))
-                  .toList();
-              return Column(
-                children: roots
-                    .map((comment) => _ForumCommentThread(
-                          comment: comment,
-                          replies: repliesByParent[comment.id] ?? const [],
-                          repliesByParent: repliesByParent,
-                          onReply: _startReply,
-                        ))
-                    .toList(),
-              );
-            },
-          ),
-          KeyedSubtree(
-            key: _commentComposerKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 18),
-                if (_replyTo != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Membalas ${_replyToAuthor ?? 'Pengguna'}',
-                            style: const TextStyle(
-                              color: AppColors.greenDark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: _postActionBusy ? null : _togglePostLike,
+                    icon: Icon(
+                      post.isLiked ? Icons.favorite : Icons.favorite_border,
+                    ),
+                    label: Text('${post.likeCount} Suka'),
+                  ),
+                  TextButton.icon(
+                    onPressed: _postActionBusy ? null : _togglePostSave,
+                    icon: Icon(
+                      post.isSaved ? Icons.bookmark : Icons.bookmark_border,
+                    ),
+                    label: Text(post.isSaved ? 'Tersimpan' : 'Simpan'),
+                  ),
+                  if (_currentUsername != null &&
+                      post.author == _currentUsername)
+                    PopupMenuButton<String>(
+                      tooltip: 'Kelola postingan',
+                      onSelected: (value) {
+                        if (value == 'edit') _editPost(post);
+                        if (value == 'delete') _deletePost();
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit postingan'),
                         ),
-                        TextButton.icon(
-                          onPressed: () => setState(() {
-                            _replyTo = null;
-                            _replyToAuthor = null;
-                          }),
-                          icon: const Icon(Icons.close, size: 18),
-                          label: const Text('Batal'),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Hapus postingan'),
                         ),
                       ],
                     ),
-                  ),
-                TextField(
-                  controller: _commentController,
-                  focusNode: _commentFocusNode,
-                  minLines: 2,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: _forumInputDecoration(
-                    _replyTo == null ? 'Tulis komentar' : 'Tulis balasan',
-                  ),
-                ),
-                if (_commentError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_commentError!, style: const TextStyle(color: Colors.red)),
                 ],
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: _sendingComment ? null : _sendComment,
-                    icon: _sendingComment
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send),
-                    label: Text(
-                      _replyTo == null ? 'Kirim komentar' : 'Kirim balasan',
-                    ),
+              ),
+              const SizedBox(height: 20),
+              Card(
+                margin: EdgeInsets.zero,
+                color: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Text(
+                    post.content,
+                    style: const TextStyle(color: AppColors.ink, height: 1.5),
                   ),
                 ),
+              ),
+              if (post.attachments.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _ForumMediaGallery(attachments: post.attachments),
               ],
-            ),
-          ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Text(
+                    'Komentar',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '(${post.commentCount})',
+                    style: const TextStyle(color: AppColors.inkSoft),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FutureBuilder<List<ForumComment>>(
+                future: _comments,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return Text(
+                      snapshot.error is ForumApiException
+                          ? (snapshot.error! as ForumApiException).message
+                          : 'Komentar belum dapat dimuat.',
+                      style: const TextStyle(color: AppColors.inkSoft),
+                    );
+                  }
+                  final comments = snapshot.data ?? const <ForumComment>[];
+                  if (comments.isEmpty) {
+                    return const Text(
+                      'Belum ada komentar.',
+                      style: TextStyle(color: AppColors.inkSoft),
+                    );
+                  }
+                  final commentsById = <int, ForumComment>{
+                    for (final comment in comments) comment.id: comment,
+                  };
+                  final repliesByParent = <int, List<ForumComment>>{};
+                  for (final comment in comments) {
+                    final parentId = comment.parentId;
+                    if (parentId != null &&
+                        commentsById.containsKey(parentId)) {
+                      repliesByParent
+                          .putIfAbsent(parentId, () => [])
+                          .add(comment);
+                    }
+                  }
+                  final roots = comments
+                      .where(
+                        (comment) =>
+                            comment.parentId == null ||
+                            !commentsById.containsKey(comment.parentId),
+                      )
+                      .toList();
+                  return Column(
+                    children: roots
+                        .map(
+                          (comment) => _ForumCommentThread(
+                            comment: comment,
+                            replies: repliesByParent[comment.id] ?? const [],
+                            repliesByParent: repliesByParent,
+                            onReply: _startReply,
+                            currentUsername: _currentUsername,
+                            onEdit: _editComment,
+                            onDelete: _deleteComment,
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
+              ),
+              KeyedSubtree(
+                key: _commentComposerKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 18),
+                    if (_replyTo != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Membalas ${_replyToAuthor ?? 'Pengguna'}',
+                                style: const TextStyle(
+                                  color: AppColors.greenDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => setState(() {
+                                _replyTo = null;
+                                _replyToAuthor = null;
+                              }),
+                              icon: const Icon(Icons.close, size: 18),
+                              label: const Text('Batal'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    TextField(
+                      controller: _commentController,
+                      focusNode: _commentFocusNode,
+                      minLines: 2,
+                      maxLines: 4,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: _forumInputDecoration(
+                        _replyTo == null ? 'Tulis komentar' : 'Tulis balasan',
+                      ),
+                    ),
+                    if (_commentError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _commentError!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        onPressed: _sendingComment ? null : _sendComment,
+                        icon: _sendingComment
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.send),
+                        label: Text(
+                          _replyTo == null ? 'Kirim komentar' : 'Kirim balasan',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           );
         },
@@ -891,12 +1238,18 @@ class _ForumCommentThread extends StatefulWidget {
     required this.replies,
     required this.repliesByParent,
     required this.onReply,
+    required this.currentUsername,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   final ForumComment comment;
   final List<ForumComment> replies;
   final Map<int, List<ForumComment>> repliesByParent;
   final ValueChanged<ForumComment> onReply;
+  final String? currentUsername;
+  final ValueChanged<ForumComment> onEdit;
+  final ValueChanged<ForumComment> onDelete;
 
   @override
   State<_ForumCommentThread> createState() => _ForumCommentThreadState();
@@ -944,7 +1297,9 @@ class _ForumCommentThreadState extends State<_ForumCommentThread> {
                               widget.comment.author,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           if (widget.comment.createdAt != null) ...[
@@ -984,6 +1339,29 @@ class _ForumCommentThreadState extends State<_ForumCommentThread> {
                                 fontSize: 12,
                               ),
                             ),
+                          if (widget.currentUsername != null &&
+                              widget.comment.author == widget.currentUsername)
+                            PopupMenuButton<String>(
+                              tooltip: 'Kelola komentar',
+                              onSelected: (value) {
+                                if (value == 'edit') {
+                                  widget.onEdit(widget.comment);
+                                }
+                                if (value == 'delete') {
+                                  widget.onDelete(widget.comment);
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit komentar'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Hapus komentar'),
+                                ),
+                              ],
+                            ),
                           if (hasReplies)
                             TextButton.icon(
                               onPressed: () =>
@@ -1000,9 +1378,7 @@ class _ForumCommentThreadState extends State<_ForumCommentThread> {
                                     : Icons.expand_more,
                                 size: 18,
                               ),
-                              label: Text(
-                                '${widget.replies.length} balasan',
-                              ),
+                              label: Text('${widget.replies.length} balasan'),
                             ),
                         ],
                       ),
@@ -1019,7 +1395,9 @@ class _ForumCommentThreadState extends State<_ForumCommentThread> {
                 margin: const EdgeInsets.only(left: 6),
                 padding: const EdgeInsets.only(left: 12),
                 decoration: const BoxDecoration(
-                  border: Border(left: BorderSide(color: AppColors.line, width: 2)),
+                  border: Border(
+                    left: BorderSide(color: AppColors.line, width: 2),
+                  ),
                 ),
                 child: Column(
                   children: widget.replies.map<Widget>((reply) {
@@ -1029,6 +1407,9 @@ class _ForumCommentThreadState extends State<_ForumCommentThread> {
                       replies: widget.repliesByParent[reply.id] ?? const [],
                       repliesByParent: widget.repliesByParent,
                       onReply: widget.onReply,
+                      currentUsername: widget.currentUsername,
+                      onEdit: widget.onEdit,
+                      onDelete: widget.onDelete,
                     );
                   }).toList(),
                 ),
@@ -1041,10 +1422,7 @@ class _ForumCommentThreadState extends State<_ForumCommentThread> {
 }
 
 class _ForumMediaGallery extends StatelessWidget {
-  const _ForumMediaGallery({
-    required this.attachments,
-    this.compact = false,
-  });
+  const _ForumMediaGallery({required this.attachments, this.compact = false});
 
   final List<ForumAttachment> attachments;
   final bool compact;
@@ -1057,67 +1435,82 @@ class _ForumMediaGallery extends StatelessWidget {
       children: visibleAttachments
           .where((attachment) => attachment.url.isNotEmpty)
           .map((attachment) {
-        if (!attachment.isImage) {
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              onTap: () => _openForumAttachment(context, attachment),
-              leading: const Icon(Icons.attach_file, color: AppColors.green),
-              title: Text(attachment.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: const Text('Ketuk untuk membuka lampiran'),
-              trailing: const Icon(Icons.open_in_new),
-            ),
-          );
-        }
-        final image = Image.network(
-          attachment.url,
-          width: double.infinity,
-          height: compact ? 180 : 260,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return SizedBox(
+            if (!attachment.isImage) {
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  onTap: () => _openForumAttachment(context, attachment),
+                  leading: const Icon(
+                    Icons.attach_file,
+                    color: AppColors.green,
+                  ),
+                  title: Text(
+                    attachment.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: const Text('Ketuk untuk membuka lampiran'),
+                  trailing: const Icon(Icons.open_in_new),
+                ),
+              );
+            }
+            final image = Image.network(
+              attachment.url,
+              width: double.infinity,
               height: compact ? 180 : 260,
-              child: const Center(child: CircularProgressIndicator()),
-            );
-          },
-          errorBuilder: (context, error, stackTrace) => Container(
-            height: compact ? 180 : 260,
-            color: AppColors.subtle,
-            alignment: Alignment.center,
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.broken_image_outlined, color: AppColors.muted, size: 32),
-                SizedBox(height: 6),
-                Text('Gambar tidak dapat dimuat', style: TextStyle(color: AppColors.inkSoft)),
-              ],
-            ),
-          ),
-        );
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Material(
-              color: AppColors.subtle,
-              child: compact
-                  ? image
-                  : InkWell(
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => _ForumImageViewer(
-                            url: attachment.url,
-                            name: attachment.name,
-                          ),
-                        ),
-                      ),
-                      child: image,
+              fit: BoxFit.cover,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return SizedBox(
+                  height: compact ? 180 : 260,
+                  child: const Center(child: CircularProgressIndicator()),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) => Container(
+                height: compact ? 180 : 260,
+                color: AppColors.subtle,
+                alignment: Alignment.center,
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.broken_image_outlined,
+                      color: AppColors.muted,
+                      size: 32,
                     ),
-            ),
-          ),
-        );
-      }).toList(),
+                    SizedBox(height: 6),
+                    Text(
+                      'Gambar tidak dapat dimuat',
+                      style: TextStyle(color: AppColors.inkSoft),
+                    ),
+                  ],
+                ),
+              ),
+            );
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Material(
+                  color: AppColors.subtle,
+                  child: compact
+                      ? image
+                      : InkWell(
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => _ForumImageViewer(
+                                url: attachment.url,
+                                name: attachment.name,
+                              ),
+                            ),
+                          ),
+                          child: image,
+                        ),
+                ),
+              ),
+            );
+          })
+          .toList(),
     );
   }
 }
@@ -1150,31 +1543,31 @@ class _ForumImageViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-        body: Center(
-          child: InteractiveViewer(
-            minScale: 0.8,
-            maxScale: 5,
-            child: Image.network(
-              url,
-              fit: BoxFit.contain,
-              loadingBuilder: (context, child, progress) => progress == null
-                  ? child
-                  : const CircularProgressIndicator(color: Colors.white),
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.broken_image_outlined,
-                color: Colors.white,
-                size: 48,
-              ),
-            ),
+    backgroundColor: Colors.black,
+    appBar: AppBar(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
+    body: Center(
+      child: InteractiveViewer(
+        minScale: 0.8,
+        maxScale: 5,
+        child: Image.network(
+          url,
+          fit: BoxFit.contain,
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : const CircularProgressIndicator(color: Colors.white),
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.broken_image_outlined,
+            color: Colors.white,
+            size: 48,
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ForumMessage extends StatelessWidget {
@@ -1200,7 +1593,11 @@ class _ForumMessage extends StatelessWidget {
           children: [
             Icon(icon, size: 44, color: AppColors.muted),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.inkSoft)),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.inkSoft),
+            ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 12),
               OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
