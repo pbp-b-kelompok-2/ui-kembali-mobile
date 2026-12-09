@@ -111,6 +111,7 @@ class _HomeShellState extends State<HomeShell> {
               : const SizedBox.shrink(),
           const ForumPage(),
           ProfilePage(
+            isActive: _index == _profil,
             api: _katalogApi,
             chatApi: _chatApi,
             onBack: () => setState(() => _index = _beranda),

@@ -14,6 +14,7 @@ import '../katalog/my_items_page.dart';
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
+    this.isActive = false,
     this.onBack,
     this.onTransactions,
     this.api,
@@ -21,6 +22,7 @@ class ProfilePage extends StatefulWidget {
     this.profileApi,
   });
 
+  final bool isActive;
   final VoidCallback? onBack;
   final VoidCallback? onTransactions;
   final KatalogApi? api;
@@ -45,8 +47,20 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncProfileForCurrentToken();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _syncProfileForCurrentToken(forceReload: true);
+    }
+  }
+
+  void _syncProfileForCurrentToken({bool forceReload = false}) {
     final token = context.read<AuthState>().token;
-    if (token != _loadedToken) {
+    if (token != _loadedToken || forceReload) {
       _loadedToken = token;
       if (token == null) {
         _clearProfile();
@@ -271,7 +285,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     const _ProfileLabel('Titik temu favorit'),
                     const SizedBox(height: 8),
                     _EditableField(controller: _meetingPoint),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                    const _ProfileLabel('Bio'),
+                    const SizedBox(height: 8),
                     _BioField(controller: _bio),
                     const SizedBox(height: 16),
                     FilledButton(
@@ -496,20 +512,12 @@ class _BioField extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: AppColors.surface,
+          border: Border.all(color: AppColors.line),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Bio singkat',
-              style: TextStyle(
-                color: AppColors.ink,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
             TextField(
               controller: controller,
               minLines: 2,
@@ -527,4 +535,3 @@ class _BioField extends StatelessWidget {
         ),
       );
 }
-
