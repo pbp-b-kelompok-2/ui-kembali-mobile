@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_state.dart';
 import '../../services/profile_api.dart';
@@ -29,6 +33,8 @@ class _FillProfilePageState extends State<FillProfilePage> {
   late Future<UserProfile> _profileFuture;
   String? _loadedToken;
   bool _isSavingProfile = false;
+  Uint8List? _pfpBytes;
+  String? _pfpFilename;
 
   @override
   void didChangeDependencies() {
@@ -87,6 +93,8 @@ class _FillProfilePageState extends State<FillProfilePage> {
         noHp: _phone.text.trim(),
         titikFavorit: _meetingPoint.text.trim(),
         bio: _bio.text.trim(),
+        pfpBytes: _pfpBytes,
+        pfpFilename: _pfpFilename,
       );
       final profile = await api.fetchProfile();
       if (!mounted) return;
@@ -99,6 +107,8 @@ class _FillProfilePageState extends State<FillProfilePage> {
         _phone.text = profile.noHp;
         _meetingPoint.text = profile.titikFavorit;
         _bio.text = profile.bio;
+        _pfpBytes = null;
+        _pfpFilename = null;
         _isSavingProfile = false;
       });
       if (isComplete) {
@@ -117,8 +127,24 @@ class _FillProfilePageState extends State<FillProfilePage> {
     }
   }
 
+  Future<void> _pickProfilePhoto() async {
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+    if (photo == null || !mounted) return;
+    final bytes = await photo.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _pfpBytes = bytes;
+      _pfpFilename = photo.name;
+    });
+  }
+
   void _clearProfile() {
     _profile = null;
+    _pfpBytes = null;
+    _pfpFilename = null;
     _nickname.clear();
     _phone.clear();
     _meetingPoint.clear();
@@ -241,6 +267,15 @@ class _FillProfilePageState extends State<FillProfilePage> {
                           const _ProfileLabel('Bio'),
                           const SizedBox(height: 8),
                           _BioField(controller: _bio),
+                          const SizedBox(height: 20),
+                          const _ProfileLabel('Foto profil'),
+                          const SizedBox(height: 8),
+                          _ProfilePhotoField(
+                            bytes: _pfpBytes,
+                            filename: _pfpFilename,
+                            existingUrl: profile?.pfpUrl,
+                            onTap: _pickProfilePhoto,
+                          ),
                           const SizedBox(height: 16),
                           FilledButton(
                             style: FilledButton.styleFrom(
@@ -329,6 +364,73 @@ class _ProfileLabel extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
+      );
+}
+
+class _ProfilePhotoField extends StatelessWidget {
+  const _ProfilePhotoField({
+    required this.bytes,
+    required this.filename,
+    required this.existingUrl,
+    required this.onTap,
+  });
+
+  final Uint8List? bytes;
+  final String? filename;
+  final String? existingUrl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border.all(color: AppColors.line),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              ClipOval(
+                child: SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: bytes != null
+                      ? Image.memory(bytes!, fit: BoxFit.cover)
+                      : existingUrl?.isNotEmpty == true
+                          ? Image.network(
+                              Uri.parse(apiBaseUrl).resolve(existingUrl!).toString(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const _PhotoInputPlaceholder(),
+                            )
+                          : const _PhotoInputPlaceholder(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  filename ?? 'Pilih foto profil',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.inkSoft, fontSize: 14),
+                ),
+              ),
+              const Icon(Icons.upload_file_outlined, color: AppColors.greenDark),
+            ],
+          ),
+        ),
+      );
+}
+
+class _PhotoInputPlaceholder extends StatelessWidget {
+  const _PhotoInputPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+        color: AppColors.subtle,
+        child: Center(child: Icon(Icons.person_outline, color: AppColors.muted)),
       );
 }
 
