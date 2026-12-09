@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/catalog_filter.dart';
 import '../services/auth_state.dart';
 import '../services/chat_api.dart';
+import '../services/forum_api.dart';
 import '../services/katalog_api.dart';
 import '../services/review_report_api.dart';
 import '../widgets/auth_guard.dart';
@@ -34,6 +35,7 @@ class _HomeShellState extends State<HomeShell> {
     tokenProvider: () => _authState.token,
   );
   late final ChatApi _chatApi = ChatApi(tokenProvider: () => _authState.token);
+  late final ForumApi _forumApi = ForumApi(tokenProvider: () => _authState.token);
   late final ReviewReportApi _reviewApi = ReviewReportApi(
     tokenProvider: () => _authState.token,
   );
@@ -114,7 +116,7 @@ class _HomeShellState extends State<HomeShell> {
                   onBack: () => setState(() => _index = _beranda),
                 )
               : const SizedBox.shrink(),
-          const ForumPage(),
+          ForumPage(api: _forumApi),
           ProfilePage(
             isActive: _index == _profil,
             api: _katalogApi,

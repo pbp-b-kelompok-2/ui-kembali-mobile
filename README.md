@@ -63,7 +63,7 @@ Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok
 | **Profile dan Autentikasi** | Elvis Sestomi | Integrasi autentikasi UI SSO melalui mekanisme yang disediakan backend, menampilkan informasi profil, serta mengelola data profil pengguna. |
 | **Posting dan Katalog Barang** | Owen Viriya Chandra | Menampilkan katalog dan detail barang, pencarian dan filter, membuat serta mengelola posting barang, dan mengajukan atau mengelola permintaan adopsi/pembelian. |
 | **Chat** | Axel Sebastian Saragih | Menampilkan daftar percakapan dan detail percakapan, mengirim pesan, serta menampilkan riwayat komunikasi antara pemilik barang dan calon pengadopsi/pembeli. |
-| **Forum** | Dimas Bayu Nugroho | Menampilkan daftar dan detail diskusi, membuat serta mengelola posting, komentar dan balasan, serta interaksi seperti menyukai dan menyimpan posting. |
+| **Forum** | Dimas Bayu Nugroho | Menampilkan daftar dan detail diskusi, membuat serta mengelola posting dengan lampiran gambar atau file, komentar dan balasan, serta interaksi seperti menyukai dan menyimpan posting. |
 | **Review dan Report** | Muhammad Rifky Padjri | Menampilkan ulasan dan rating, mengirim ulasan setelah transaksi selesai, serta membuat dan melihat laporan terkait barang atau pengguna. |
 
 Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada proyek web UIKembali. Penyesuaian dapat dilakukan mengikuti kebutuhan integrasi dan perkembangan implementasi Flutter.
@@ -181,6 +181,39 @@ flutter test test/widget_test.dart
 - **Tool:** Copilot GPT-6 Luna
 - **Penggunaan:** membantu implementasi model dan `ChatApi`, inbox dan layar percakapan, widget test untuk alur chat, serta pengujian/testing
 - **Perbaikan manual:** kode ditinjau agar mengikuti pola Flutter dan autentikasi yang digunakan aplikasi, memastikan terhubung dengan DRF pada versi web
+
+### Modul 4 — Forum
+
+**Penanggung jawab:** Dimas Bayu Nugroho
+
+**Layar:** `ForumPage`, `ForumDetailPage`, `ForumCreatePage` (`lib/screens/forum/forum_page.dart`)
+
+**Model dan service:** `ForumPost`, `ForumComment`, `ForumAttachment` (`lib/models/forum_post.dart`), `ForumApi` (`lib/services/forum_api.dart`)
+
+**Web service:** Django REST Framework `/api/forum/` pada repository web (lihat [Endpoint modul Forum](#endpoint-django-rest-framework-modul-forum)).
+
+#### Fitur
+
+- Daftar dan detail diskusi dengan pencarian, filter kategori, pengurutan, dan paginasi.
+- Membuat dan mengedit postingan; menghapus postingan milik sendiri.
+- Like dan simpan postingan, dengan status serta jumlah like yang dimuat dari API.
+- Membuat komentar dan balasan bertingkat, serta mengedit atau menghapus komentar milik sendiri.
+- Membuka gambar dan lampiran dari detail diskusi.
+- Aksi tulis memeriksa login melalui alur autentikasi mobile. Request mengirim token DRF dari `AuthState` lewat `Authorization: Token <key>`; aturan kepemilikan tetap diperiksa backend.
+
+#### Pengujian
+
+`test/forum_test.dart` memakai `MockClient` untuk memeriksa parsing postingan, header token pada request tulis (buat, like, simpan, edit, dan hapus postingan/komentar), serta tampilan daftar postingan.
+
+```bash
+flutter test test/forum_test.dart   # modul Forum
+```
+
+#### AI Disclosure
+
+- **Tool:** OpenAI Codex.
+- **Penggunaan:** membantu implementasi integrasi token DRF, aksi Forum, pengelolaan postingan, komentar, serta upload gambar dan file, dan test API dan widget berdasarkan endpoint Forum pada repository web.
+- **Perbaikan manual:** alur login dan izin kepemilikan diselaraskan dengan `AuthState`, `ensureLoggedIn`, dan validasi backend; perubahan ditinjau dan diverifikasi melalui test modul Forum.
 
 ### Modul 5 — Review & Report
 
@@ -302,7 +335,7 @@ Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibula
 
 ### Endpoint Django REST Framework (modul Forum)
 
-API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi session Django.
+API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi. Aplikasi mobile mengirim token DRF dari `AuthState` melalui header `Authorization: Token <key>`; API juga menerima sesi Django.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
@@ -316,7 +349,7 @@ API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedang
 | `POST` | `/api/forum/comments/` | Membuat komentar/balasan (`post`, `content`, opsional `parent`). | Login |
 | `PATCH`, `DELETE` | `/api/forum/comments/<id>/` | Mengubah atau menghapus komentar sendiri. | Login, penulis |
 
-`ForumApi` saat ini belum menerima token dari `AuthState`. Karena itu, aksi Forum yang memerlukan login masih perlu diintegrasikan dengan mekanisme autentikasi mobile sebelum dapat memakai sesi SSO aplikasi.
+`ForumApi` menggunakan token dari `AuthState` untuk aksi yang memerlukan login.
 
 ### Endpoint Django REST Framework (modul Chat)
 
