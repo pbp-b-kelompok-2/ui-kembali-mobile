@@ -63,7 +63,7 @@ Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok
 | **Profile dan Autentikasi** | Elvis Sestomi | Integrasi autentikasi UI SSO melalui mekanisme yang disediakan backend, menampilkan informasi profil, serta mengelola data profil pengguna. |
 | **Posting dan Katalog Barang** | Owen Viriya Chandra | Menampilkan katalog dan detail barang, pencarian dan filter, membuat serta mengelola posting barang, dan mengajukan atau mengelola permintaan adopsi/pembelian. |
 | **Chat** | Axel Sebastian Saragih | Menampilkan daftar percakapan dan detail percakapan, mengirim pesan, serta menampilkan riwayat komunikasi antara pemilik barang dan calon pengadopsi/pembeli. |
-| **Forum** | Dimas Bayu Nugroho | Menampilkan daftar dan detail diskusi, membuat serta mengelola posting, komentar dan balasan, serta interaksi seperti menyukai dan menyimpan posting. |
+| **Forum** | Dimas Bayu Nugroho | Menampilkan daftar dan detail diskusi, membuat serta mengelola posting dengan lampiran gambar atau file, komentar dan balasan, serta interaksi seperti menyukai dan menyimpan posting. |
 | **Review dan Report** | Muhammad Rifky Padjri | Menampilkan ulasan dan rating, mengirim ulasan setelah transaksi selesai, serta membuat dan melihat laporan terkait barang atau pengguna. |
 
 Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada proyek web UIKembali. Penyesuaian dapat dilakukan mengikuti kebutuhan integrasi dan perkembangan implementasi Flutter.
@@ -212,7 +212,7 @@ flutter test test/forum_test.dart   # modul Forum
 #### AI Disclosure
 
 - **Tool:** OpenAI Codex.
-- **Penggunaan:** membantu implementasi integrasi token DRF, aksi Forum, pengelolaan postingan dan komentar, serta test API dan widget berdasarkan endpoint Forum pada repository web.
+- **Penggunaan:** membantu implementasi integrasi token DRF, aksi Forum, pengelolaan postingan, komentar, serta upload gambar dan file, dan test API dan widget berdasarkan endpoint Forum pada repository web.
 - **Perbaikan manual:** alur login dan izin kepemilikan diselaraskan dengan `AuthState`, `ensureLoggedIn`, dan validasi backend; perubahan ditinjau dan diverifikasi melalui test modul Forum.
 
 ### Modul 5 — Review & Report

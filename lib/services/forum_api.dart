@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -58,7 +59,16 @@ class ForumApi {
     required String title,
     required String content,
     required String category,
+    List<({String name, Uint8List bytes})> attachments = const [],
   }) async {
+    if (attachments.isNotEmpty) {
+      return _savePostWithAttachments(
+        title: title,
+        content: content,
+        category: category,
+        attachments: attachments,
+      );
+    }
     try {
       final response = await _client.post(
         _uri('/api/forum/posts/'),
@@ -97,13 +107,74 @@ class ForumApi {
     required String title,
     required String content,
     required String category,
+    List<({String name, Uint8List bytes})> attachments = const [],
   }) async {
+    if (attachments.isNotEmpty) {
+      return _savePostWithAttachments(
+        id: id,
+        title: title,
+        content: content,
+        category: category,
+        attachments: attachments,
+      );
+    }
     final data = await _mutate(
       'PATCH',
       _uri('/api/forum/posts/$id/'),
       body: {'title': title, 'content': content, 'category': category},
     );
     return ForumPost.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ForumPost> _savePostWithAttachments({
+    int? id,
+    required String title,
+    required String content,
+    required String category,
+    required List<({String name, Uint8List bytes})> attachments,
+  }) async {
+    try {
+      final request = http.MultipartRequest(
+        id == null ? 'POST' : 'PATCH',
+        _uri(id == null ? '/api/forum/posts/' : '/api/forum/posts/$id/'),
+      );
+      request.headers.addAll(_headers());
+      request.fields.addAll({
+        'title': title,
+        'content': content,
+        'category': category,
+      });
+      for (var i = 0; i < attachments.length; i++) {
+        final attachment = attachments[i];
+        request.files.add(http.MultipartFile.fromBytes(
+          'uploaded_attachments[$i]',
+          attachment.bytes,
+          filename: attachment.name,
+        ));
+      }
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw ForumApiException(
+          'Silakan masuk terlebih dahulu untuk mengelola postingan.',
+          statusCode: response.statusCode,
+        );
+      }
+      if (response.statusCode != (id == null ? 201 : 200)) {
+        throw ForumApiException(
+          'Postingan gagal disimpan (HTTP ${response.statusCode}).',
+        );
+      }
+      return ForumPost.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    } on ForumApiException {
+      rethrow;
+    } on FormatException {
+      throw const ForumApiException('Respons server bukan JSON yang valid.');
+    } catch (_) {
+      throw const ForumApiException('Tidak bisa terhubung ke server Forum.');
+    }
   }
 
   Future<void> deletePost(int id) async {

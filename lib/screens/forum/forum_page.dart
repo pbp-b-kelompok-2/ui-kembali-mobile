@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -490,6 +492,7 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
   String _category = 'TANYA';
   bool _submitting = false;
   String? _error;
+  final List<PlatformFile> _selectedMedia = [];
 
   @override
   void initState() {
@@ -519,11 +522,16 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
     try {
       final title = _titleController.text.trim();
       final content = _contentController.text.trim();
+      final attachments = <({String name, Uint8List bytes})>[];
+      for (final file in _selectedMedia) {
+        attachments.add((name: file.name, bytes: await file.readAsBytes()));
+      }
       if (widget.post == null) {
         await widget.api.createPost(
           title: title,
           content: content,
           category: _category,
+          attachments: attachments,
         );
       } else {
         await widget.api.updatePost(
@@ -531,6 +539,7 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
           title: title,
           content: content,
           category: _category,
+          attachments: attachments,
         );
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -541,6 +550,31 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
       if (mounted) setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _pickMedia() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.any,
+        dialogTitle: 'Pilih gambar atau file',
+      );
+      if (!mounted || files.isEmpty) return;
+      setState(() {
+        _selectedMedia.addAll(files);
+      });
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'Forum attachment picker',
+          context: ErrorDescription('while opening the file picker'),
+        ),
+      );
+      if (mounted) {
+        setState(() => _error = 'Pemilih file gagal dibuka: $error');
+      }
     }
   }
 
@@ -612,6 +646,92 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
                   ? 'Isi diskusi wajib diisi.'
                   : null,
             ),
+            const SizedBox(height: 18),
+            const _ForumFieldLabel('Lampiran (opsional)'),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _submitting ? null : _pickMedia,
+              icon: const Icon(Icons.attach_file),
+              label: const Text('Pilih satu atau beberapa gambar atau file'),
+            ),
+            if (_selectedMedia.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 94,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _selectedMedia.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final file = _selectedMedia[index];
+                    final extension = file.extension?.toLowerCase();
+                    final isImage = {
+                      'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif'
+                    }.contains(extension);
+                    return Stack(
+                      children: [
+                        if (isImage)
+                          FutureBuilder<Uint8List>(
+                            future: file.readAsBytes(),
+                            builder: (context, snapshot) => ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: snapshot.hasData
+                                  ? Image.memory(
+                                      snapshot.data!,
+                                      width: 104,
+                                      height: 94,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : const SizedBox(
+                                      width: 104,
+                                      height: 94,
+                                      child: Center(
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                    ),
+                            ),
+                          )
+                        else
+                          Container(
+                            width: 104,
+                            height: 94,
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.inkSoft),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.insert_drive_file_outlined),
+                                const SizedBox(height: 4),
+                                Text(
+                                  file.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 10),
+                                ),
+                              ],
+                            ),
+                          ),
+                      Positioned(
+                        right: 2,
+                        top: 2,
+                        child: IconButton.filledTonal(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.close, size: 17),
+                          onPressed: () => setState(() => _selectedMedia.removeAt(index)),
+                        ),
+                      ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: const TextStyle(color: Colors.red)),
