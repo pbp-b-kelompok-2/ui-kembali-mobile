@@ -44,7 +44,8 @@ class _ProfilePageState extends State<ProfilePage> {
   final _meetingPoint = TextEditingController();
   final _bio = TextEditingController();
   UserProfile? _profile;
-  late Future<UserProfile> _profileFuture;
+  Future<UserProfile?>? _profileFuture;
+  Future<_ProfileStats>? _statsFuture;
   String? _loadedToken;
   bool _isSavingProfile = false;
 
@@ -69,8 +70,14 @@ class _ProfilePageState extends State<ProfilePage> {
       if (token == null) {
         _clearProfile();
         _profileFuture = Future.value(null);
+        _statsFuture = Future.value(const _ProfileStats(
+          averageRating: null,
+          reviewCount: 0,
+          completedTransactions: 0,
+        ));
       } else {
         _profileFuture = _fetchProfile();
+        _statsFuture = _fetchProfileStats();
       }
     }
   }
@@ -91,12 +98,50 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _refreshProfile() async {
     final future = _fetchProfile();
-    setState(() => _profileFuture = future);
+    final statsFuture = _fetchProfileStats();
+    setState(() {
+      _profileFuture = future;
+      _statsFuture = statsFuture;
+    });
     try {
-      await future;
+      await Future.wait([future, statsFuture]);
     } catch (_) {
       // FutureBuilder displays the request error.
     }
+  }
+
+  Future<_ProfileStats> _fetchProfileStats() async {
+    final authState = context.read<AuthState>();
+    final api = widget.reviewApi ??
+        ReviewReportApi(tokenProvider: () => authState.token);
+    final firstPage = await api.fetchTransactions();
+    final transactions = [...firstPage.results];
+    for (var page = firstPage.page + 1; page <= firstPage.numPages; page++) {
+      transactions.addAll((await api.fetchTransactions(page: page)).results);
+    }
+
+    final ownerTransactions =
+        transactions.where((transaction) => transaction.isOwner);
+    int? ownUserId;
+    for (final transaction in ownerTransactions) {
+      ownUserId ??= transaction.item.ownerId;
+    }
+    final completed =
+        transactions.where((transaction) => transaction.isFinished).length;
+    if (ownUserId == null) {
+      return _ProfileStats(
+        averageRating: null,
+        reviewCount: 0,
+        completedTransactions: completed,
+      );
+    }
+
+    final reviews = await api.fetchUserReviews(ownUserId);
+    return _ProfileStats(
+      averageRating: reviews.summary?.average,
+      reviewCount: reviews.summary?.count ?? reviews.count,
+      completedTransactions: completed,
+    );
   }
 
   Future<void> _saveProfile() async {
@@ -117,6 +162,7 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _profile = profile;
         _profileFuture = Future.value(profile);
+        _statsFuture = _fetchProfileStats();
         _nickname.text = profile.namaPanggilan;
         _phone.text = profile.noHp;
         _meetingPoint.text = profile.titikFavorit;
@@ -191,7 +237,7 @@ class _ProfilePageState extends State<ProfilePage> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _refreshProfile,
-                child: FutureBuilder<UserProfile>(
+                child: FutureBuilder<UserProfile?>(
                   future: _profileFuture,
                   builder: (context, snapshot) {
                     final profile = snapshot.data ?? _profile;
@@ -201,7 +247,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _IdentityCard(profile: profile),
+                    _IdentityCard(
+                      profile: profile,
+                      statsFuture: _statsFuture,
+                    ),
                     if (snapshot.connectionState == ConnectionState.waiting) ...[
                       const SizedBox(height: 12),
                       const Center(child: CircularProgressIndicator()),
@@ -396,9 +445,10 @@ class _PageHeader extends StatelessWidget {
 }
 
 class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({this.profile});
+  const _IdentityCard({this.profile, this.statsFuture});
 
   final UserProfile? profile;
+  final Future<_ProfileStats>? statsFuture;
 
   @override
   Widget build(BuildContext context) {
@@ -435,19 +485,59 @@ class _IdentityCard extends StatelessWidget {
             style: TextStyle(color: AppColors.inkSoft, fontSize: 14),
           ),
           const SizedBox(height: 12),
-          const Wrap(
-            spacing: 20,
-            runSpacing: 6,
-            children: [
-              _StatText('4,9 ★'),
-              _StatText('12 transaksi'),
-              _StatText('9,6 kg dampak'),
-            ],
+          FutureBuilder<_ProfileStats>(
+            future: statsFuture,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return const SizedBox.shrink();
+
+              final stats = snapshot.data;
+              final statLabels = <String>[];
+              if (stats!.averageRating != null) {
+                final rating = stats.averageRating!
+                    .toStringAsFixed(1)
+                    .replaceAll('.', ',');
+                statLabels.add('$rating ${String.fromCharCode(0x2605)}');
+              }
+              if (stats.completedTransactions > 0) {
+                statLabels.add('${stats.completedTransactions} transaksi');
+              }
+              if (stats.reviewCount > 0) {
+                statLabels.add('${stats.reviewCount} ulasan');
+              }
+
+              if (statLabels.isEmpty) {
+                return const Text(
+                  'Belum ada ulasan',
+                  style: TextStyle(
+                    color: AppColors.greenDark,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                );
+              }
+              return Wrap(
+                spacing: 20,
+                runSpacing: 6,
+                children: statLabels.map(_StatText.new).toList(),
+              );
+            },
           ),
         ],
       ),
     );
   }
+}
+
+class _ProfileStats {
+  const _ProfileStats({
+    required this.averageRating,
+    required this.reviewCount,
+    required this.completedTransactions,
+  });
+
+  final double? averageRating;
+  final int reviewCount;
+  final int completedTransactions;
 }
 
 class _StatText extends StatelessWidget {
