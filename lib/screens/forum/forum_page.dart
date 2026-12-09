@@ -686,18 +686,21 @@ class _ForumDetailPageState extends State<ForumDetailPage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.greenTint,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Text(
-              forumCategoryLabels[post.category] ?? 'Lainnya',
-              style: const TextStyle(
-                color: AppColors.greenDark,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.greenTint,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Text(
+                forumCategoryLabels[post.category] ?? 'Lainnya',
+                style: const TextStyle(
+                  color: AppColors.greenDark,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -1063,48 +1066,51 @@ class _ForumMediaGallery extends StatelessWidget {
             ),
           );
         }
+        final image = Image.network(
+          attachment.url,
+          width: double.infinity,
+          height: compact ? 180 : 260,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return SizedBox(
+              height: compact ? 180 : 260,
+              child: const Center(child: CircularProgressIndicator()),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) => Container(
+            height: compact ? 180 : 260,
+            color: AppColors.subtle,
+            alignment: Alignment.center,
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.broken_image_outlined, color: AppColors.muted, size: 32),
+                SizedBox(height: 6),
+                Text('Gambar tidak dapat dimuat', style: TextStyle(color: AppColors.inkSoft)),
+              ],
+            ),
+          ),
+        );
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: Material(
               color: AppColors.subtle,
-              child: InkWell(
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => _ForumImageViewer(
-                      url: attachment.url,
-                      name: attachment.name,
+              child: compact
+                  ? image
+                  : InkWell(
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => _ForumImageViewer(
+                            url: attachment.url,
+                            name: attachment.name,
+                          ),
+                        ),
+                      ),
+                      child: image,
                     ),
-                  ),
-                ),
-                child: Image.network(
-                  attachment.url,
-                  width: double.infinity,
-                  height: compact ? 180 : 260,
-                  fit: BoxFit.cover,
-                  loadingBuilder: (context, child, progress) {
-                    if (progress == null) return child;
-                    return SizedBox(
-                      height: compact ? 180 : 260,
-                      child: const Center(child: CircularProgressIndicator()),
-                    );
-                  },
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    height: compact ? 180 : 260,
-                    color: AppColors.subtle,
-                    alignment: Alignment.center,
-                    child: const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.broken_image_outlined, color: AppColors.muted, size: 32),
-                        SizedBox(height: 6),
-                        Text('Gambar tidak dapat dimuat', style: TextStyle(color: AppColors.inkSoft)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             ),
           ),
         );
