@@ -85,6 +85,10 @@ Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada 
 - `ProfileApi` menggunakan endpoint `/api/v1/auth/profile/`, `/api/v1/auth/profile/edit/`, dan `/api/v1/auth/profile/fill/`.
 
 #### Pengujian
+```bash
+flutter test test/user_profile_auth_test.dart
+flutter test test/profile_page_test.dart
+```
 
 `test/user_profile_auth_test.dart` mencakup parsing dan serialisasi profil, request profil terautentikasi, pengubahan dan pengisian profil, unggah foto, serta pengelolaan sesi. `test/profile_page_test.dart` mencakup tampilan profil dan statistik.
 
@@ -92,7 +96,7 @@ Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada 
 
 - **Tool:** Codex GPT-6-Luna.
 - **Penggunaan:** membantu menyusun alur autentikasi SSO berbasis PKCE, service profil, layar profil dan pengisian profil, serta pengujian berbasis `MockClient`.
-- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini (mengikuti Tutorial 7–10: `Form`/`validator`, Provider, dan pemisahan service API), kemudian ditinjau oleh pengembang.
+- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang. Penggunaan tools dan layout yang digunakan disesuaikan dengan Tutorial 7 - 10 (Form/Validator, FutureBuilder, RefreshIndicator)
 
 ### Modul 2 — Posting & Katalog Barang
 
