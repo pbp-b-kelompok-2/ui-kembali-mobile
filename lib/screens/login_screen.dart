@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_state.dart';
+import '../services/profile_api.dart';
 import '../theme.dart';
 
 /// Opens UI SSO and returns `true` when the mobile token is ready.
@@ -18,9 +19,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     setState(() => _isSubmitting = true);
     try {
-      await context.read<AuthState>().signIn();
+      final authState = context.read<AuthState>();
+      await authState.signIn();
+      final profile = await ProfileApi(
+        tokenProvider: () => authState.token,
+      ).fetchProfile();
+      authState.setProfileComplete(profile.isComplete);
       if (!mounted) return;
       Navigator.of(context).pop(true);
+    } on ProfileApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
     } on AuthException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
