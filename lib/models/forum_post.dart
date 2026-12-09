@@ -10,6 +10,7 @@ class ForumPost {
     required this.commentCount,
     required this.isLiked,
     required this.isSaved,
+    required this.attachments,
   });
 
   final int id;
@@ -22,6 +23,7 @@ class ForumPost {
   final int commentCount;
   final bool isLiked;
   final bool isSaved;
+  final List<ForumAttachment> attachments;
 
   factory ForumPost.fromJson(Map<String, dynamic> json) => ForumPost(
         id: json['id'] as int,
@@ -34,6 +36,28 @@ class ForumPost {
         commentCount: json['comment_count'] as int? ?? 0,
         isLiked: json['is_liked'] as bool? ?? false,
         isSaved: json['is_saved'] as bool? ?? false,
+        attachments: (json['attachments'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ForumAttachment.fromJson)
+            .toList(),
+      );
+}
+
+class ForumAttachment {
+  const ForumAttachment({
+    required this.url,
+    required this.name,
+    required this.isImage,
+  });
+
+  final String url;
+  final String name;
+  final bool isImage;
+
+  factory ForumAttachment.fromJson(Map<String, dynamic> json) => ForumAttachment(
+        url: json['url'] as String? ?? '',
+        name: json['name'] as String? ?? 'Lampiran',
+        isImage: json['is_image'] as bool? ?? false,
       );
 }
 
