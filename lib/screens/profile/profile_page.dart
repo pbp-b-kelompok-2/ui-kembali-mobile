@@ -6,9 +6,11 @@ import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
 import '../../services/profile_api.dart';
+import '../../services/review_report_api.dart';
 import '../../theme.dart';
 import '../../widgets/auth_guard.dart';
 import '../katalog/my_items_page.dart';
+import '../review_report/review_report_page.dart';
 
 /// Profile screen that loads the signed-in user's profile from the API.
 class ProfilePage extends StatefulWidget {
@@ -20,6 +22,7 @@ class ProfilePage extends StatefulWidget {
     this.api,
     this.chatApi,
     this.profileApi,
+    this.reviewApi,
   });
 
   final bool isActive;
@@ -28,6 +31,7 @@ class ProfilePage extends StatefulWidget {
   final KatalogApi? api;
   final ChatApi? chatApi;
   final ProfileApi? profileApi;
+  final ReviewReportApi? reviewApi;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -168,6 +172,17 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Future<void> _openReviewsAndReports() async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final authState = context.read<AuthState>();
+    final api =
+        widget.reviewApi ??
+        ReviewReportApi(tokenProvider: () => authState.token);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ReviewReportPage(api: api)),
+    );
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -249,6 +264,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     _OutlineAction(
                       label: 'Riwayat transaksi',
                       onPressed: widget.onTransactions,
+                    ),
+                    const SizedBox(height: 16),
+                    _OutlineAction(
+                      label: 'Ulasan & laporan',
+                      onPressed: _openReviewsAndReports,
                     ),
                     const SizedBox(height: 18),
                     const Text(

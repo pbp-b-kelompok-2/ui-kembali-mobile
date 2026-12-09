@@ -1,13 +1,19 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/chat.dart';
+import '../../models/review.dart';
 import '../../models/transaction.dart';
+import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
+import '../../services/review_report_api.dart';
 import '../../theme.dart';
 import '../chat/chat_conversation_page.dart';
 import '../chat/chat_inbox_page.dart';
 import '../katalog/item_detail_page.dart';
+import '../review_report/review_form_page.dart';
+import '../review_report/review_report_page.dart';
 
 /// "Riwayat transaksi": every request the user made or received.
 class TransactionHistoryPage extends StatefulWidget {
@@ -15,11 +21,13 @@ class TransactionHistoryPage extends StatefulWidget {
     super.key,
     this.api,
     this.chatApi,
+    this.reviewApi,
     this.onBack,
   });
 
   final KatalogApi? api;
   final ChatApi? chatApi;
+  final ReviewReportApi? reviewApi;
   final VoidCallback? onBack;
 
   @override
@@ -36,6 +44,14 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   late final KatalogApi _api = widget.api ?? KatalogApi();
   late final ChatApi _chatApi = widget.chatApi ?? ChatApi();
   final _scroll = ScrollController();
+
+  /// Built on first use from the signed-in user's token.
+  ReviewReportApi get _reviewApi {
+    final given = widget.reviewApi;
+    if (given != null) return given;
+    final authState = context.read<AuthState>();
+    return ReviewReportApi(tokenProvider: () => authState.token);
+  }
 
   String _type = '';
   List<Transaction> _rows = const [];
@@ -245,6 +261,27 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     }
   }
 
+  /// Requester of a finished transaction: write the ulasan for the owner.
+  Future<void> _review(Transaction row) async {
+    final saved = await Navigator.of(context).push<Review>(
+      MaterialPageRoute(
+        builder: (_) => ReviewFormPage(
+          api: _reviewApi,
+          transactionId: row.id,
+          itemName: row.item.name,
+          counterpart: row.counterpart,
+        ),
+      ),
+    );
+    if (saved != null && mounted) _load(reset: true);
+  }
+
+  void _openReviewsAndReports() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ReviewReportPage(api: _reviewApi)),
+    );
+  }
+
   void _openInbox() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -277,6 +314,11 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Ulasan & laporan',
+            onPressed: _openReviewsAndReports,
+            icon: const Icon(Icons.star_outline_rounded),
+          ),
           IconButton(
             tooltip: 'Pesan',
             onPressed: _openInbox,
@@ -394,6 +436,9 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           onCancel: row.isRequester && row.isOpen
               ? () => _cancelRequest(row)
               : null,
+          onReview: row.isRequester && row.isFinished
+              ? () => _review(row)
+              : null,
         ),
       if (_loading)
         const Padding(
@@ -412,6 +457,7 @@ class _TransactionCard extends StatelessWidget {
     this.onReject,
     this.onComplete,
     this.onCancel,
+    this.onReview,
   });
 
   final Transaction row;
@@ -421,6 +467,7 @@ class _TransactionCard extends StatelessWidget {
   final VoidCallback? onReject;
   final VoidCallback? onComplete;
   final VoidCallback? onCancel;
+  final VoidCallback? onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -506,6 +553,21 @@ class _TransactionCard extends StatelessWidget {
                   onPressed: onCancel,
                   style: TextButton.styleFrom(foregroundColor: Colors.red),
                   child: const Text('Batalkan permintaan'),
+                ),
+              ),
+            ],
+            if (onReview != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onReview,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.yellow,
+                    foregroundColor: AppColors.ink,
+                  ),
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: const Text('Beri ulasan'),
                 ),
               ),
             ],
