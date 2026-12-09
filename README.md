@@ -420,8 +420,9 @@ Tautan tersebut merupakan referensi desain proyek UIKembali. Frame atau halaman 
 
 | Artefak | Tautan / Status |
 |---|---|
-| APK Android | [UIKembali-v1.0.0.apk](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/download/v1.0.0/UIKembali-v1.0.0.apk) |
+| APK Android (GitHub Releases) | [UIKembali-v1.0.0.apk](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/download/v1.0.0/UIKembali-v1.0.0.apk) |
 | GitHub Releases | [Release v1.0.0](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/tag/v1.0.0) |
+| Bitrise (Public Install Page) | [Unduh APK via Bitrise](https://app.bitrise.io/app/d38eee17-a276-4b3b-9295-3c0571348558/installable-artifacts/d8f853efa3d4452c/public-install-page/17628a07a3452a60b623d1079327a409) |
 | CI/CD (GitHub Actions) | [Flutter CI](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/actions/workflows/flutter-ci.yml) |
 | Video Promosi | [Video Promosi UIKembali Mobile](https://drive.google.com/file/d/1AyDx6oSqv4JZN7_bToF4-yn3LkKhSyQ_/view?usp=sharing) |
 

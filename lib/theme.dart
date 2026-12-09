@@ -42,7 +42,16 @@ ThemeData buildAppTheme() {
     ),
     chipTheme: const ChipThemeData(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      labelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+      labelStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
+        color: AppColors.ink,
+      ),
+      secondaryLabelStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
+        color: AppColors.ink,
+      ),
     ),
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.green,
