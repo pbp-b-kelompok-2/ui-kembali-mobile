@@ -5,6 +5,7 @@ import '../models/catalog_filter.dart';
 import '../services/auth_state.dart';
 import '../services/chat_api.dart';
 import '../services/katalog_api.dart';
+import '../services/review_report_api.dart';
 import '../widgets/auth_guard.dart';
 import 'forum/forum_page.dart';
 import 'home_page.dart';
@@ -32,6 +33,9 @@ class _HomeShellState extends State<HomeShell> {
     tokenProvider: () => _authState.token,
   );
   late final ChatApi _chatApi = ChatApi(tokenProvider: () => _authState.token);
+  late final ReviewReportApi _reviewApi = ReviewReportApi(
+    tokenProvider: () => _authState.token,
+  );
 
   /// Beranda shortcuts: open Jelajahi with a filter already applied.
   void _explore(CatalogFilter filter) {
@@ -92,6 +96,7 @@ class _HomeShellState extends State<HomeShell> {
               ? TransactionHistoryPage(
                   api: _katalogApi,
                   chatApi: _chatApi,
+                  reviewApi: _reviewApi,
                   onBack: () => setState(() => _index = _beranda),
                 )
               : const SizedBox.shrink(),
@@ -99,6 +104,7 @@ class _HomeShellState extends State<HomeShell> {
           ProfilePage(
             api: _katalogApi,
             chatApi: _chatApi,
+            reviewApi: _reviewApi,
             onBack: () => setState(() => _index = _beranda),
             onTransactions: _openTransactions,
           ),

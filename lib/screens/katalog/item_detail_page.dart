@@ -1,19 +1,32 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/item.dart';
+import '../../models/report.dart';
 import '../chat/chat_conversation_page.dart';
+import '../review_report/report_form_page.dart';
+import '../review_report/user_reviews_page.dart';
+import '../../services/auth_state.dart';
 import '../../services/chat_api.dart';
 import '../../services/katalog_api.dart';
+import '../../services/review_report_api.dart';
 import '../../theme.dart';
 import '../../widgets/auth_guard.dart';
 
 /// Detail of one barang, loaded from `GET /api/v1/items/<id>/`.
 class ItemDetailPage extends StatefulWidget {
-  const ItemDetailPage({super.key, required this.item, this.api, this.chatApi});
+  const ItemDetailPage({
+    super.key,
+    required this.item,
+    this.api,
+    this.chatApi,
+    this.reviewApi,
+  });
 
   final Item item;
   final KatalogApi? api;
   final ChatApi? chatApi;
+  final ReviewReportApi? reviewApi;
 
   @override
   State<ItemDetailPage> createState() => _ItemDetailPageState();
@@ -25,6 +38,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   late Future<Item> _future = _api.fetchItem(widget.item.id);
   bool _isRequesting = false;
   bool _requestSent = false;
+
+  /// Built on first use, so pages without a Provider (tests) still work.
+  ReviewReportApi get _reviewApi {
+    final given = widget.reviewApi;
+    if (given != null) return given;
+    final authState = context.read<AuthState>();
+    return ReviewReportApi(tokenProvider: () => authState.token);
+  }
 
   void _retry() {
     setState(() {
@@ -78,6 +99,28 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     }
   }
 
+  /// Opens the private report form for this barang or its owner.
+  Future<void> _report(ReportTarget target) async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ReportFormPage(api: _reviewApi, target: target),
+      ),
+    );
+  }
+
+  void _openOwnerReviews(Item item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UserReviewsPage(
+          api: _reviewApi,
+          userId: item.ownerId!,
+          username: item.owner,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -104,12 +147,18 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
+          final item = snapshot.data!;
           return _ItemDetail(
-            item: snapshot.data!,
-            onChat: () => _openChat(snapshot.data!),
+            item: item,
+            onChat: () => _openChat(item),
             onRequest: _requestItem,
             isRequesting: _isRequesting,
             requestSent: _requestSent,
+            onReportItem: () => _report(ReportTarget.item(id: item.id, name: item.name)),
+            onReportOwner: item.ownerId == null
+                ? null
+                : () => _report(ReportTarget.user(id: item.ownerId!, name: item.owner)),
+            onOwnerReviews: item.ownerId == null ? null : () => _openOwnerReviews(item),
           );
         },
       ),
@@ -124,6 +173,9 @@ class _ItemDetail extends StatelessWidget {
     required this.onRequest,
     required this.isRequesting,
     required this.requestSent,
+    required this.onReportItem,
+    this.onReportOwner,
+    this.onOwnerReviews,
   });
 
   final Item item;
@@ -131,6 +183,10 @@ class _ItemDetail extends StatelessWidget {
   final VoidCallback onRequest;
   final bool isRequesting;
   final bool requestSent;
+  final VoidCallback onReportItem;
+  // Null when the API does not send the owner's id.
+  final VoidCallback? onReportOwner;
+  final VoidCallback? onOwnerReviews;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +241,7 @@ class _ItemDetail extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        _OwnerCard(name: item.owner),
+        _OwnerCard(name: item.owner, onReviews: onOwnerReviews),
         const SizedBox(height: 14),
         const Text('Utamakan titik temu publik di kampus dan konfirmasi kondisi barang melalui chat.', style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.inkSoft)),
         const SizedBox(height: 16),
@@ -229,6 +285,27 @@ class _ItemDetail extends StatelessWidget {
             ),
             child: const Align(alignment: Alignment.centerLeft, child: Text('Chat pemilik')),
           ),
+        if (!item.isOwner) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: onReportItem,
+                style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
+                icon: const Icon(Icons.flag_outlined, size: 18),
+                label: const Text('Laporkan barang'),
+              ),
+              if (onReportOwner != null)
+                TextButton.icon(
+                  onPressed: onReportOwner,
+                  style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
+                  icon: const Icon(Icons.person_off_outlined, size: 18),
+                  label: const Text('Laporkan pemilik'),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -292,9 +369,10 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _OwnerCard extends StatelessWidget {
-  const _OwnerCard({required this.name});
+  const _OwnerCard({required this.name, this.onReviews});
 
   final String name;
+  final VoidCallback? onReviews;
 
   @override
   Widget build(BuildContext context) {
@@ -311,6 +389,15 @@ class _OwnerCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text('Pemilik barang', style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+          if (onReviews != null) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: onReviews,
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: AppColors.greenDark),
+              icon: const Icon(Icons.star_rounded, size: 18, color: AppColors.yellow),
+              label: const Text('Lihat ulasan pemilik'),
+            ),
+          ],
         ],
       ),
     );

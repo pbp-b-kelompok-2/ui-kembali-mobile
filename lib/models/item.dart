@@ -3,6 +3,7 @@ class Item {
   const Item({
     required this.id,
     required this.owner,
+    this.ownerId,
     required this.isOwner,
     required this.name,
     required this.description,
@@ -22,6 +23,10 @@ class Item {
 
   final String id;
   final String owner;
+
+  /// The owner's user id, used to open their ulasan and to report them.
+  /// Optional: older API versions do not send `owner_id`.
+  final int? ownerId;
   final bool isOwner;
   final String name;
   final String description;
@@ -54,6 +59,7 @@ class Item {
     return Item(
       id: json['id'] as String,
       owner: json['owner'] as String? ?? '',
+      ownerId: (json['owner_id'] as num?)?.toInt(),
       isOwner: json['is_owner'] as bool? ?? false,
       name: json['name'] as String,
       description: json['description'] as String? ?? '',
