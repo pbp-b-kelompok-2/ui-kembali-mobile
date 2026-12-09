@@ -126,12 +126,12 @@ class _ForumPageState extends State<ForumPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _openCreatePost,
+        tooltip: 'Buat postingan',
         backgroundColor: AppColors.yellow,
         foregroundColor: AppColors.ink,
-        icon: const Icon(Icons.add),
-        label: const Text('Buat postingan'),
+        child: const Icon(Icons.add),
       ),
       body: FutureBuilder<List<ForumPost>>(
         future: _posts,
