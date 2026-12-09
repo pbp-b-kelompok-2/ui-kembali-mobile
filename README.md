@@ -197,6 +197,7 @@ flutter test test/widget_test.dart
 - Daftar dan detail diskusi dengan pencarian, filter kategori, pengurutan, dan paginasi.
 - Membuat dan mengedit postingan; menghapus postingan milik sendiri.
 - Like dan simpan postingan, dengan status serta jumlah like yang dimuat dari API.
+- Melihat daftar postingan yang tersimpan setelah login.
 - Membuat komentar dan balasan bertingkat, serta mengedit atau menghapus komentar milik sendiri.
 - Membuka gambar dan lampiran dari detail diskusi.
 - Aksi tulis memeriksa login melalui alur autentikasi mobile. Request mengirim token DRF dari `AuthState` lewat `Authorization: Token <key>`; aturan kepemilikan tetap diperiksa backend.
@@ -340,6 +341,7 @@ API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedang
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
 | `GET` | `/api/forum/posts/` | Daftar diskusi; menerima parameter pencarian `search`. | Publik |
+| `GET` | `/api/forum/posts/saved/` | Daftar diskusi yang disimpan oleh pengguna. | Login |
 | `GET` | `/api/forum/posts/<id>/` | Detail diskusi. | Publik |
 | `POST` | `/api/forum/posts/` | Membuat diskusi. | Login |
 | `PATCH`, `DELETE` | `/api/forum/posts/<id>/` | Mengubah atau menghapus diskusi sendiri. | Login, pemilik |
