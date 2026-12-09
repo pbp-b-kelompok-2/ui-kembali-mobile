@@ -146,6 +146,42 @@ Endpoint `/api/v1/` diuji di repository web dengan `python manage.py test katalo
 - **Perbaikan manual:** gaya kode disesuaikan dengan Tutorial 7–10 PBP (`StatefulWidget` + `setState`, `FutureBuilder`, `Form`/`validator`, Provider, service API terpisah), lalu hasilnya ditinjau dan diuji dengan `flutter test`.
 - **Keterbatasan:** aturan status transaksi mengikuti aplikasi web, sehingga perubahan aturan perlu dilakukan di backend terlebih dahulu.
 
+### Modul 3 — Chat
+
+**Penanggung jawab:** Axel Sebastian Saragih
+
+**Layar:** `ChatInboxPage` dan `ChatConversationPage` (`lib/screens/chat/`)
+
+**Model dan service:** `ChatConversation`, `ChatMessage` (`lib/models/chat.dart`), `ChatApi` (`lib/services/chat_api.dart`)
+
+**Web service:** Django REST Framework `/api/v1/chat/` pada repository web (lihat [Endpoint modul Chat](#endpoint-django-rest-framework-modul-chat))
+
+#### Fitur
+
+- Inbox menampilkan percakapan, nama barang dan peserta, pesan terakhir, serta jumlah pesan yang belum dibaca.
+- Pengguna dapat membuka percakapan dari inbox, detail barang, atau riwayat transaksi. Percakapan untuk barang dibuat atau digunakan ulang oleh backend.
+- Riwayat pesan menampilkan tanggal, waktu, posisi bubble, serta status baca. Pesan aktif diperbarui setiap 3 detik; pengguna dapat menarik daftar untuk memuat ulang dan mengirim pesan teks hingga 2.000 karakter.
+- Jika peran pengguna belum dapat dipastikan dari detail barang (misalnya detail masih dimuat atau barang sudah dihapus), bubble ditampilkan di tengah tanpa asumsi siapa pengirimnya. Setelah peran diketahui, posisi bubble mengikuti pemilik dan lawan bicara.
+
+#### Keamanan
+
+- Inbox, riwayat, dan pengiriman pesan memerlukan login. `ChatApi` mengirim token `AuthState` sebagai `Authorization: Token <key>`; backend membatasi percakapan dan pesan kepada pesertanya.
+- Respons 401/403 ditangani sebagai kebutuhan login. Validasi isi pesan dan batas panjang tetap diperiksa backend.
+
+#### Pengujian
+
+Test Chat di `test/widget_test.dart` mencakup request `ChatApi`, parsing percakapan/pesan, inbox, pengiriman pesan, serta posisi bubble saat detail barang sedang dimuat atau tidak tersedia.
+
+```bash
+flutter test test/widget_test.dart
+```
+
+#### AI Disclosure
+
+- **Tool:** Copilot GPT-6 Luna
+- **Penggunaan:** membantu implementasi model dan `ChatApi`, inbox dan layar percakapan, widget test untuk alur chat, serta pengujian/testing
+- **Perbaikan manual:** kode ditinjau agar mengikuti pola Flutter dan autentikasi yang digunakan aplikasi, memastikan terhubung dengan DRF pada versi web
+
 ### Modul 5 — Review & Report
 
 **Penanggung jawab:** Muhammad Rifky Padjri

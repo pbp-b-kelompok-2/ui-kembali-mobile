@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -184,6 +185,88 @@ void main() {
 
       expect(find.text('Saya ambil besok.'), findsOneWidget);
       expect(jsonDecode(requests.last.body), {'body': 'Saya ambil besok.'});
+    });
+
+    testWidgets('keeps message alignment neutral until item ownership loads', (tester) async {
+      _phone(tester);
+      final itemResponse = Completer<http.Response>();
+      final api = ChatApi(
+        baseUrl: 'http://test',
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'messages': [messageJson],
+            }),
+            200,
+          ),
+        ),
+      );
+      final katalogApi = KatalogApi(baseUrl: 'http://test', client: MockClient((_) => itemResponse.future));
+      await tester.pumpWidget(
+        _app(
+          ChatConversationPage(
+            conversation: ChatConversation.fromJson(conversationJson),
+            chatApi: api,
+            katalogApi: katalogApi,
+            autoRefresh: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final messageFinder = find.text('Masih tersedia?');
+      expect(
+        tester.widget<Align>(find.ancestor(of: messageFinder, matching: find.byType(Align)).first).alignment,
+        Alignment.center,
+      );
+      expect(find.text('Percakapan'), findsOneWidget);
+
+      itemResponse.complete(http.Response(jsonEncode({..._row(), 'is_owner': true}), 200));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Align>(find.ancestor(of: messageFinder, matching: find.byType(Align)).first).alignment,
+        Alignment.centerRight,
+      );
+      expect(find.text('Axel'), findsOneWidget);
+    });
+
+    testWidgets('keeps message alignment neutral when the item was deleted', (tester) async {
+      _phone(tester);
+      final api = ChatApi(
+        baseUrl: 'http://test',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'messages': [messageJson],
+            }),
+            200,
+          ),
+        ),
+      );
+      final katalogApi = KatalogApi(
+        baseUrl: 'http://test',
+        client: MockClient((_) async => http.Response('{"detail":"Not found."}', 404)),
+      );
+      await tester.pumpWidget(
+        _app(
+          ChatConversationPage(
+            conversation: ChatConversation.fromJson(conversationJson),
+            chatApi: api,
+            katalogApi: katalogApi,
+            autoRefresh: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final messageFinder = find.text('Masih tersedia?');
+      expect(
+        tester.widget<Align>(find.ancestor(of: messageFinder, matching: find.byType(Align)).first).alignment,
+        Alignment.center,
+      );
+      expect(find.text('Percakapan'), findsOneWidget);
     });
   });
 
