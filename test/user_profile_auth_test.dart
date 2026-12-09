@@ -82,7 +82,7 @@ void main() {
       final profile = await api.fetchProfile();
 
       expect(request.method, 'GET');
-      expect(request.url.path, '/api/v1/profile/');
+      expect(request.url.path, '/api/v1/auth/profile/');
       expect(request.headers['Authorization'], 'Token session-token');
       expect(profile.username, 'mahasiswa');
     });
@@ -101,7 +101,7 @@ void main() {
       await api.editProfile(namaPanggilan: 'Nad', bio: 'Hobi membaca');
 
       expect(request.method, 'PATCH');
-      expect(request.url.path, '/api/v1/profile/edit/');
+      expect(request.url.path, '/api/v1/auth/profile/edit/');
       expect(request.headers['Authorization'], 'Token session-token');
       expect(jsonDecode(request.body), {
         'nama_panggilan': 'Nad',
