@@ -4,7 +4,7 @@ UIKembali Mobile adalah aplikasi mobile berbasis **Flutter** yang menjadi pendam
 
 Aplikasi mobile dirancang untuk terintegrasi dengan web service Django dari proyek web UIKembali, sehingga data yang digunakan pada aplikasi mobile terhubung dengan data pada aplikasi web.
 
-> **Status:** aplikasi Flutter memiliki navigasi 5 tab, katalog, chat, forum, profil, serta ulasan dan laporan. Alur masuk UI SSO untuk mobile sudah tersedia dengan PKCE, token DRF, `AuthState`, serta route guard. Beberapa layanan backend dan data profil masih memerlukan integrasi atau deployment lanjutan; lihat catatan pada bagian masing-masing.
+> **Status:** seluruh 5 modul aplikasi Flutter (Profile & Autentikasi, Posting & Katalog Barang, Chat, Forum, serta Review & Report) telah diimplementasikan dan terintegrasi dengan web service Django REST Framework menggunakan UI SSO PKCE, token DRF, `AuthState`, serta route guard.
 
 ## Menjalankan Aplikasi
 
@@ -18,7 +18,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000   # server Django lo
 flutter test
 ```
 
-Setiap Pull Request menuju `dev` menjalankan pemeriksaan `flutter analyze` dan build APK release melalui GitHub Actions. APK hasil build tersedia sebagai artifact `app-release-apk` pada halaman workflow.
+Setiap push dan Pull Request menuju `dev` maupun `main` menjalankan pemeriksaan `flutter analyze --no-fatal-infos`, `flutter test`, dan build APK release melalui GitHub Actions. APK hasil build tersedia sebagai artifact `app-release-apk` pada halaman workflow serta pada [GitHub Releases](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/tag/v1.0.0).
 
 Struktur kode utama:
 
@@ -55,7 +55,7 @@ Repository aplikasi web dan repository aplikasi mobile dipisahkan sesuai ketentu
 
 UIKembali membantu mahasiswa UI memanfaatkan kembali barang yang masih layak pakai. Barang dapat ditawarkan secara gratis untuk diadopsi atau dijual kepada pengguna lain. Dengan aplikasi mobile, pengguna diharapkan dapat mengakses katalog dan fitur komunitas UIKembali melalui perangkat Android.
 
-Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok berikut. Daftar ini merupakan **target pembagian implementasi mobile**, bukan pernyataan bahwa seluruh fitur Flutter sudah selesai di repository ini.
+Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti pembagian modul kelompok berikut.
 
 ## Modul dan Pembagian Tugas
 
@@ -64,7 +64,7 @@ Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok
 | **Profile dan Autentikasi** | Elvis Sestomi | Integrasi autentikasi UI SSO melalui mekanisme yang disediakan backend, menampilkan informasi profil, serta mengelola data profil pengguna. |
 | **Posting dan Katalog Barang** | Owen Viriya Chandra | Menampilkan katalog dan detail barang, pencarian dan filter, membuat serta mengelola posting barang, dan mengajukan atau mengelola permintaan adopsi/pembelian. |
 | **Chat** | Axel Sebastian Saragih | Menampilkan daftar percakapan dan detail percakapan, mengirim pesan, serta menampilkan riwayat komunikasi antara pemilik barang dan calon pengadopsi/pembeli. |
-| **Forum** | Dimas Bayu Nugroho | Menampilkan daftar dan detail diskusi, membuat serta mengelola posting, komentar dan balasan, serta interaksi seperti menyukai dan menyimpan posting. |
+| **Forum** | Dimas Bayu Nugroho | Menampilkan daftar dan detail diskusi, membuat serta mengelola posting dengan lampiran gambar atau file, komentar dan balasan, serta interaksi seperti menyukai dan menyimpan posting. |
 | **Review dan Report** | Muhammad Rifky Padjri | Menampilkan ulasan dan rating, mengirim ulasan setelah transaksi selesai, serta membuat dan melihat laporan terkait barang atau pengguna. |
 
 Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada proyek web UIKembali. Penyesuaian dapat dilakukan mengikuti kebutuhan integrasi dan perkembangan implementasi Flutter.
@@ -187,6 +187,39 @@ flutter test test/widget_test.dart
 - **Penggunaan:** membantu implementasi model dan `ChatApi`, inbox dan layar percakapan, widget test untuk alur chat, serta pengujian/testing
 - **Perbaikan manual:** kode ditinjau agar mengikuti pola Flutter dan autentikasi yang digunakan aplikasi, memastikan terhubung dengan DRF pada versi web
 
+### Modul 4 — Forum
+
+**Penanggung jawab:** Dimas Bayu Nugroho
+
+**Layar:** `ForumPage`, `ForumDetailPage`, `ForumCreatePage` (`lib/screens/forum/forum_page.dart`)
+
+**Model dan service:** `ForumPost`, `ForumComment`, `ForumAttachment` (`lib/models/forum_post.dart`), `ForumApi` (`lib/services/forum_api.dart`)
+
+**Web service:** Django REST Framework `/api/forum/` pada repository web (lihat [Endpoint modul Forum](#endpoint-django-rest-framework-modul-forum)).
+
+#### Fitur
+
+- Daftar dan detail diskusi dengan pencarian, filter kategori, pengurutan, dan paginasi.
+- Membuat dan mengedit postingan; menghapus postingan milik sendiri.
+- Like dan simpan postingan, dengan status serta jumlah like yang dimuat dari API.
+- Membuat komentar dan balasan bertingkat, serta mengedit atau menghapus komentar milik sendiri.
+- Membuka gambar dan lampiran dari detail diskusi.
+- Aksi tulis memeriksa login melalui alur autentikasi mobile. Request mengirim token DRF dari `AuthState` lewat `Authorization: Token <key>`; aturan kepemilikan tetap diperiksa backend.
+
+#### Pengujian
+
+`test/forum_test.dart` memakai `MockClient` untuk memeriksa parsing postingan, header token pada request tulis (buat, like, simpan, edit, dan hapus postingan/komentar), serta tampilan daftar postingan.
+
+```bash
+flutter test test/forum_test.dart   # modul Forum
+```
+
+#### AI Disclosure
+
+- **Tool:** OpenAI Codex.
+- **Penggunaan:** membantu implementasi integrasi token DRF, aksi Forum, pengelolaan postingan, komentar, serta upload gambar dan file, dan test API dan widget berdasarkan endpoint Forum pada repository web.
+- **Perbaikan manual:** alur login dan izin kepemilikan diselaraskan dengan `AuthState`, `ensureLoggedIn`, dan validasi backend; perubahan ditinjau dan diverifikasi melalui test modul Forum.
+
 ### Modul 5 — Review & Report
 
 **Penanggung jawab:** Muhammad Rifky Padjri
@@ -285,9 +318,9 @@ Aplikasi mobile Flutter menggunakan web service dari aplikasi web UIKembali yang
 
 ### Endpoint Django REST Framework (modul Katalog)
 
-Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKembali (branch `dev`, prefix `/api/v1/`). Respons daftar memakai amplop `{count, page, num_pages, results}`.
+Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKembali (prefix `/api/v1/`). Respons daftar memakai amplop `{count, page, num_pages, results}`.
 
-> **Deployment:** endpoint `/api/v1/` sudah ada di branch `dev` repository web, tetapi server PWS baru memakainya setelah `dev` digabung ke `main` dan di-deploy ulang. Sebelum itu, jalankan aplikasi dengan server Django lokal: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`.
+> **Pengembangan lokal:** selain web service PWS, aplikasi juga dapat dijalankan melawan server Django lokal dengan `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
@@ -307,7 +340,7 @@ Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibula
 
 ### Endpoint Django REST Framework (modul Forum)
 
-API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi session Django.
+API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi. Aplikasi mobile mengirim token DRF dari `AuthState` melalui header `Authorization: Token <key>`; API juga menerima sesi Django.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
@@ -321,7 +354,7 @@ API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedang
 | `POST` | `/api/forum/comments/` | Membuat komentar/balasan (`post`, `content`, opsional `parent`). | Login |
 | `PATCH`, `DELETE` | `/api/forum/comments/<id>/` | Mengubah atau menghapus komentar sendiri. | Login, penulis |
 
-`ForumApi` saat ini belum menerima token dari `AuthState`. Karena itu, aksi Forum yang memerlukan login masih perlu diintegrasikan dengan mekanisme autentikasi mobile sebelum dapat memakai sesi SSO aplikasi.
+`ForumApi` menggunakan token dari `AuthState` untuk aksi yang memerlukan login.
 
 ### Endpoint Django REST Framework (modul Chat)
 
@@ -336,11 +369,11 @@ Endpoint berikut berasal dari modul Chat pada repository web. Seluruh rute memer
 
 Mobile menampilkan inbox dari tombol **Pesan** pada Riwayat transaksi, membuka chat dari detail barang atau transaksi, dan memperbarui pesan aktif setiap 3 detik. Tampilan percakapan mengikuti referensi Figma UIKembali dan gambar chat mobile: ringkasan barang, bubble pesan, status baca, serta area untuk menulis dan mengirim pesan. Status transaksi dan konfirmasi serah terima tidak disediakan oleh endpoint chat, sehingga tetap mengikuti modul transaksi dan tidak ditiru sebagai aksi chat.
 
-Integrasi chat memakai token dari `AuthState` melalui `ChatApi`. Endpoint chat yang memerlukan login harus menerima `TokenAuthentication` dari backend. Alur masuk mobile sudah tersedia, tetapi ketersediaan fitur tetap bergantung pada konfigurasi dan deployment endpoint backend.
+Integrasi chat memakai token dari `AuthState` melalui `ChatApi` (`Authorization: Token <key>`), yang telah didukung oleh `TokenAuthentication` pada backend Django.
 
 ### Endpoint Django REST Framework (modul Review & Report)
 
-Endpoint berikut berasal dari `review_report/api_urls.py` pada repository web (branch `dev`, prefix `/api/v1/review-report/`). Daftar memakai amplop `{count, page, num_pages, results}` dengan 10 data per halaman. Aturan bisnis memakai `review_report/services.py` yang sama dengan halaman web.
+Endpoint berikut berasal dari `review_report/api_urls.py` pada repository web (prefix `/api/v1/review-report/`). Daftar memakai amplop `{count, page, num_pages, results}` dengan 10 data per halaman. Aturan bisnis memakai `review_report/services.py` yang sama dengan halaman web, dan autentikasi menerima `SessionAuthentication` maupun `TokenAuthentication` (`Authorization: Token <key>`).
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
@@ -354,8 +387,6 @@ Endpoint berikut berasal dari `review_report/api_urls.py` pada repository web (b
 | `GET`/`POST` | `reports/` | Laporan saya (filter `status`, `category`) / membuat laporan dengan tepat satu `target_item` atau `target_user`. | Login |
 | `GET` | `reports/<uuid>/` | Detail laporan privat. | Pelapor atau moderator |
 | `PATCH`/`DELETE` | `reports/<uuid>/` | Mengubah / menghapus laporan. | Pelapor, status PENDING |
-
-> **Catatan backend:** pada branch `dev`, view API `review_report` masih memakai `SessionAuthentication` saja (`AUTH = [SessionAuthentication]` di `api_views.py`). Agar aplikasi mobile dapat memakai token SSO seperti modul katalog, backend perlu menambahkan `TokenAuthentication` ke daftar tersebut. Selain itu, tombol **Laporkan pemilik** dan **Lihat ulasan pemilik** di Detail barang baru muncul setelah `ItemSerializer` mengirim `owner_id`.
 
 Contoh penggunaan dengan alamat PWS:
 
@@ -389,15 +420,16 @@ Desain UIKembali dibuat menggunakan Figma:
 
 Tautan tersebut merupakan referensi desain proyek UIKembali. Frame atau halaman yang khusus menggambarkan tampilan mobile dapat ditambahkan atau diperbarui pada file Figma tersebut sesuai perkembangan aplikasi Flutter.
 
-## APK dan Deployment
+## APK, Deployment, dan Video Promosi
 
 | Artefak | Tautan / Status |
 |---|---|
-| APK Android | Belum tersedia. Tautan akan ditambahkan setelah aplikasi mobile selesai dibangun dan dirilis. |
-| GitHub Releases | Belum tersedia. |
-| Bitrise | Belum tersedia / belum dicantumkan. |
+| APK Android | [UIKembali-v1.0.0.apk](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/download/v1.0.0/UIKembali-v1.0.0.apk) |
+| GitHub Releases | [Release v1.0.0](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/tag/v1.0.0) |
+| CI/CD (GitHub Actions) | [Flutter CI](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/actions/workflows/flutter-ci.yml) |
+| Video Promosi | [Video Promosi UIKembali Mobile](https://drive.google.com/file/d/1AyDx6oSqv4JZN7_bToF4-yn3LkKhSyQ_/view?usp=sharing) |
 
-Sesuai ketentuan Final Term, APK dapat ditambahkan ke README setelah tahap implementasi dan proses build aplikasi selesai. APK yang telah dirilis nantinya dapat dicantumkan melalui GitHub Releases dan platform deployment yang digunakan kelompok.
+Unduh `UIKembali-v1.0.0.apk` dari tautan di atas (atau halaman [GitHub Releases](https://github.com/pbp-b-kelompok-2/ui-kembali-mobile/releases/tag/v1.0.0)) untuk memasang aplikasi langsung pada perangkat Android.
 
 ## Referensi
 
