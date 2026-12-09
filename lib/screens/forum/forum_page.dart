@@ -7,6 +7,7 @@ import '../../config.dart';
 import '../../models/forum_post.dart';
 import '../../services/forum_api.dart';
 import '../../theme.dart';
+import '../../widgets/auth_guard.dart';
 
 const _forumSearchDebounce = Duration(milliseconds: 350);
 const _forumPageSize = 5;
@@ -422,6 +423,7 @@ class _ForumCreatePageState extends State<ForumCreatePage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!await ensureLoggedIn(context) || !mounted) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -601,6 +603,7 @@ class _ForumDetailPageState extends State<ForumDetailPage> {
   Future<void> _sendComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || _sendingComment) return;
+    if (!await ensureLoggedIn(context) || !mounted) return;
     setState(() {
       _sendingComment = true;
       _commentError = null;

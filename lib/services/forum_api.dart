@@ -14,12 +14,23 @@ class ForumApiException implements Exception {
 }
 
 class ForumApi {
-  ForumApi({http.Client? client, String? baseUrl})
+  ForumApi({http.Client? client, String? baseUrl, String? Function()? tokenProvider})
       : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? apiBaseUrl;
+        _baseUrl = baseUrl ?? apiBaseUrl,
+        _tokenProvider = tokenProvider;
 
   final http.Client _client;
   final String _baseUrl;
+  final String? Function()? _tokenProvider;
+
+  Map<String, String> _headers({bool hasJsonBody = false}) {
+    final token = _tokenProvider?.call();
+    return {
+      'Accept': 'application/json',
+      if (hasJsonBody) 'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+    };
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$_baseUrl$path').replace(queryParameters: query);
@@ -47,10 +58,7 @@ class ForumApi {
     try {
       final response = await _client.post(
         _uri('/api/forum/posts/'),
-        headers: const {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers: _headers(hasJsonBody: true),
         body: jsonEncode({
           'title': title,
           'content': content,
@@ -94,10 +102,7 @@ class ForumApi {
     try {
       final response = await _client.post(
         _uri('/api/forum/comments/'),
-        headers: const {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers: _headers(hasJsonBody: true),
         body: jsonEncode({
           'post': postId,
           'content': content,
@@ -136,7 +141,7 @@ class ForumApi {
     try {
       final response = await _client.get(
         uri,
-        headers: const {'Accept': 'application/json'},
+        headers: _headers(),
       );
       if (response.statusCode == 404) {
         throw const ForumApiException('Diskusi tidak ditemukan.');

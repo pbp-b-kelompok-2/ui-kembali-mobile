@@ -241,7 +241,7 @@ Pengunjung yang belum login tidak menerima field `contact`, dan koordinat dibula
 
 ### Endpoint Django REST Framework (modul Forum)
 
-API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi session Django.
+API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan autentikasi. Aplikasi mobile mengirim token DRF dari `AuthState` melalui header `Authorization: Token <key>`; API juga menerima sesi Django.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|
@@ -255,7 +255,7 @@ API Forum menggunakan prefix `/api/forum/`. Operasi baca bersifat publik, sedang
 | `POST` | `/api/forum/comments/` | Membuat komentar/balasan (`post`, `content`, opsional `parent`). | Login |
 | `PATCH`, `DELETE` | `/api/forum/comments/<id>/` | Mengubah atau menghapus komentar sendiri. | Login, penulis |
 
-`ForumApi` saat ini belum menerima token dari `AuthState`. Karena itu, aksi Forum yang memerlukan login masih perlu diintegrasikan dengan mekanisme autentikasi mobile sebelum dapat memakai sesi SSO aplikasi.
+`ForumApi` menggunakan token dari `AuthState` untuk aksi yang memerlukan login.
 
 ### Endpoint Django REST Framework (modul Chat)
 
