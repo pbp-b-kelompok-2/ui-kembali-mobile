@@ -120,20 +120,16 @@ class _ProfilePageState extends State<ProfilePage> {
     final authState = context.read<AuthState>();
     final api = widget.reviewApi ??
         ReviewReportApi(tokenProvider: () => authState.token);
+    final profile = await (_profileFuture ?? _fetchProfile());
     final firstPage = await api.fetchTransactions();
     final transactions = [...firstPage.results];
     for (var page = firstPage.page + 1; page <= firstPage.numPages; page++) {
       transactions.addAll((await api.fetchTransactions(page: page)).results);
     }
 
-    final ownerTransactions =
-        transactions.where((transaction) => transaction.isOwner);
-    int? ownUserId;
-    for (final transaction in ownerTransactions) {
-      ownUserId ??= transaction.item.ownerId;
-    }
     final completed =
         transactions.where((transaction) => transaction.isFinished).length;
+    final ownUserId = profile?.userId;
     if (ownUserId == null) {
       return _ProfileStats(
         averageRating: null,

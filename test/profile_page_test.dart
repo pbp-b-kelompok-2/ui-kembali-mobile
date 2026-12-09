@@ -18,6 +18,7 @@ Widget _app({required bool hasCompletedTransaction}) {
     baseUrl: 'http://test',
     tokenProvider: () => 'test-token',
     client: MockClient((_) async => _json({
+      'user_id': 7,
       'username': 'mahasiswa',
       'nama': 'Nama Mahasiswa',
       'faculty': 'Fakultas Ilmu Komputer',

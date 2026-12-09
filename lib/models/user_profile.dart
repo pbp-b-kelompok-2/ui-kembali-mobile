@@ -5,6 +5,7 @@ part 'user_profile.g.dart';
 @JsonSerializable(fieldRename: FieldRename.snake)
 class UserProfile {
   const UserProfile({
+    this.userId,
     required this.username,
     
     required this.nama,
@@ -19,6 +20,9 @@ class UserProfile {
     required this.titikFavorit,
     this.isComplete,
   });
+
+  @JsonKey(name: 'user_id', includeToJson: false)
+  final int? userId;
 
   @JsonKey(includeToJson: false)
   final String username;
