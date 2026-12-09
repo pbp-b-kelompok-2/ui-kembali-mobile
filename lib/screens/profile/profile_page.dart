@@ -44,9 +44,8 @@ class _ProfilePageState extends State<ProfilePage> {
   final _meetingPoint = TextEditingController();
   final _bio = TextEditingController();
   UserProfile? _profile;
+  late Future<UserProfile> _profileFuture;
   String? _loadedToken;
-  String? _profileError;
-  bool _isLoadingProfile = false;
   bool _isSavingProfile = false;
 
   @override
@@ -69,43 +68,34 @@ class _ProfilePageState extends State<ProfilePage> {
       _loadedToken = token;
       if (token == null) {
         _clearProfile();
+        _profileFuture = Future.value(null);
       } else {
-        _loadProfile();
+        _profileFuture = _fetchProfile();
       }
     }
   }
 
-  Future<void> _loadProfile() async {
-    setState(() {
-      _isLoadingProfile = true;
-      _profileError = null;
-    });
+  Future<UserProfile> _fetchProfile() async {
+    final authState = context.read<AuthState>();
+    final api =
+        widget.profileApi ?? ProfileApi(tokenProvider: () => authState.token);
+    final profile = await api.fetchProfile();
+    if (!mounted || authState.token != _loadedToken) return profile;
+    _profile = profile;
+    _nickname.text = profile.namaPanggilan;
+    _phone.text = profile.noHp;
+    _meetingPoint.text = profile.titikFavorit;
+    _bio.text = profile.bio;
+    return profile;
+  }
+
+  Future<void> _refreshProfile() async {
+    final future = _fetchProfile();
+    setState(() => _profileFuture = future);
     try {
-      final authState = context.read<AuthState>();
-      final api = widget.profileApi ??
-          ProfileApi(tokenProvider: () => authState.token);
-      final profile = await api.fetchProfile();
-      if (!mounted || authState.token != _loadedToken) return;
-      setState(() {
-        _profile = profile;
-        _nickname.text = profile.namaPanggilan;
-        _phone.text = profile.noHp;
-        _meetingPoint.text = profile.titikFavorit;
-        _bio.text = profile.bio;
-        _isLoadingProfile = false;
-      });
-    } on ProfileApiException catch (error) {
-      if (!mounted || context.read<AuthState>().token != _loadedToken) return;
-      setState(() {
-        _profileError = error.message;
-        _isLoadingProfile = false;
-      });
+      await future;
     } catch (_) {
-      if (!mounted || context.read<AuthState>().token != _loadedToken) return;
-      setState(() {
-        _profileError = 'Profil tidak bisa dimuat.';
-        _isLoadingProfile = false;
-      });
+      // FutureBuilder displays the request error.
     }
   }
 
@@ -126,6 +116,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _profileFuture = Future.value(profile);
         _nickname.text = profile.namaPanggilan;
         _phone.text = profile.noHp;
         _meetingPoint.text = profile.titikFavorit;
@@ -146,8 +137,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _clearProfile() {
     _profile = null;
-    _profileError = null;
-    _isLoadingProfile = false;
     _nickname.clear();
     _phone.clear();
     _meetingPoint.clear();
@@ -200,24 +189,33 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             _PageHeader(onBack: widget.onBack),
             Expanded(
-              child: SingleChildScrollView(
+              child: RefreshIndicator(
+                onRefresh: _refreshProfile,
+                child: FutureBuilder<UserProfile>(
+                  future: _profileFuture,
+                  builder: (context, snapshot) {
+                    final profile = snapshot.data ?? _profile;
+                    return SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _IdentityCard(profile: _profile),
-                    if (_isLoadingProfile) ...[
+                    _IdentityCard(profile: profile),
+                    if (snapshot.connectionState == ConnectionState.waiting) ...[
                       const SizedBox(height: 12),
                       const Center(child: CircularProgressIndicator()),
                     ],
-                    if (_profileError != null) ...[
+                    if (snapshot.hasError) ...[
                       const SizedBox(height: 12),
                       Text(
-                        _profileError!,
+                        snapshot.error is ProfileApiException
+                            ? (snapshot.error as ProfileApiException).message
+                            : 'Profil tidak bisa dimuat.',
                         style: const TextStyle(color: AppColors.inkSoft),
                       ),
                       TextButton(
-                        onPressed: _loadProfile,
+                        onPressed: _refreshProfile,
                         child: const Text('Coba lagi'),
                       ),
                     ],
@@ -351,6 +349,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                   ],
+                ),
+                    );
+                  },
                 ),
               ),
             ),
