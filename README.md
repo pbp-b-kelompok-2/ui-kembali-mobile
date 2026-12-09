@@ -68,6 +68,31 @@ Fitur yang menjadi cakupan pengembangan aplikasi mobile mengikuti modul kelompok
 
 Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada proyek web UIKembali. Penyesuaian dapat dilakukan mengikuti kebutuhan integrasi dan perkembangan implementasi Flutter.
 
+### Modul 1 — Profile & Autentikasi
+
+**Penanggung jawab:** Elvis Sestomi
+
+**Layar dan service:** `LoginScreen`, `ProfilePage`, `FillProfilePage`, `AuthState`, `AuthApi`, dan `ProfileApi` (`lib/screens/profile/`, `lib/screens/login_screen.dart`, `lib/services/`).
+
+#### Fitur
+
+- Masuk melalui UI Single Sign-On (SSO) Universitas Indonesia menggunakan alur PKCE. Aplikasi memeriksa `state` pada callback `uikembali://` sebelum menukar kode menjadi token DRF.
+- Token sesi disimpan di memori `AuthState` dan dikirim ke endpoint terlindungi sebagai `Authorization: Token <key>`. Token tidak dipertahankan setelah aplikasi dimulai ulang; saat keluar, aplikasi meminta backend mencabut token.
+- `ensureLoggedIn(context)` meminta pengguna masuk sebelum aksi terlindungi dan mengarahkan pengguna ke pengisian profil jika profil belum lengkap.
+- Halaman profil mengambil serta menampilkan data pengguna, foto profil, ringkasan rating dan transaksi, dan menyediakan pengubahan data profil.
+- Pengisian profil mendukung nama panggilan, nomor telepon, titik temu favorit, bio, dan unggah foto profil.
+- `ProfileApi` menggunakan endpoint `/api/v1/auth/profile/`, `/api/v1/auth/profile/edit/`, dan `/api/v1/auth/profile/fill/`.
+
+#### Pengujian
+
+`test/user_profile_auth_test.dart` mencakup parsing dan serialisasi profil, request profil terautentikasi, pengubahan dan pengisian profil, unggah foto, serta pengelolaan sesi. `test/profile_page_test.dart` mencakup tampilan profil dan statistik.
+
+#### AI Disclosure
+
+- **Tool:** Claude Code (Anthropic).
+- **Penggunaan:** membantu menyusun alur autentikasi SSO berbasis PKCE, service profil, layar profil dan pengisian profil, serta pengujian berbasis `MockClient`.
+- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang.
+
 ### Modul 2 — Posting & Katalog Barang
 
 **Penanggung jawab:** Owen Viriya Chandra
@@ -303,8 +328,6 @@ GET https://elvis-sestomi-ui-kembali.pws.cs.ui.ac.id/api/v1/items/<uuid>/
 Aplikasi web UIKembali menggunakan UI Single Sign-On (SSO) melalui CAS. Pada mobile, `LoginScreen` memanggil `AuthState.signIn()`. `AuthApi` membuat verifier PKCE dan nilai `state`, membuka alur SSO, memeriksa nilai `state` pada callback `uikembali://`, lalu menukar kode login melalui `POST /api/v1/auth/token/`. Token disimpan di memori `AuthState` dan dibagikan ke widget melalui Provider; token tidak dipertahankan setelah aplikasi dimulai ulang.
 
 Aksi yang memerlukan login memakai `ensureLoggedIn(context)` untuk membuka layar masuk. Setelah berhasil, pemanggil dapat melanjutkan aksinya. Saat keluar, `AuthState` meminta backend mencabut token lalu menghapus token lokal. Endpoint token dan endpoint fitur yang dilindungi harus sudah tersedia dan menerima autentikasi token DRF pada backend.
-
-Halaman profil saat ini masih menampilkan nilai contoh untuk nama dan informasi pengguna. Autentikasi hanya menyediakan status masuk/keluar; pengambilan serta pengubahan data profil merupakan pekerjaan terpisah.
 
 ### Pengolahan response JSON di Flutter
 
