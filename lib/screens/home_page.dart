@@ -9,7 +9,6 @@ import '../widgets/auth_guard.dart';
 import '../widgets/item_card.dart';
 import 'katalog/create_item_page.dart';
 import 'katalog/item_detail_page.dart';
-
 const _featuredCount = 5;
 
 /// "Beranda": greeting, search, hero, category shortcuts, and featured items.
@@ -129,8 +128,12 @@ class _Brand extends StatelessWidget {
         Container(
           width: 40,
           height: 40,
-          decoration: BoxDecoration(color: AppColors.yellow, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.recycling, color: AppColors.ink),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+          child: Image.asset(
+            'assets/icon/app_icon.png',
+            width: 40,
+            height: 40,
+          ),
         ),
         const SizedBox(width: 10),
         const Text('UIKembali', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink)),
