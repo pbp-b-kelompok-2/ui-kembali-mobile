@@ -488,7 +488,12 @@ class _IdentityCard extends StatelessWidget {
           FutureBuilder<_ProfileStats>(
             future: statsFuture,
             builder: (context, snapshot) {
-              if (!snapshot.hasData) return const SizedBox.shrink();
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SizedBox.shrink();
+              }
+              if (!snapshot.hasData) {
+                return const _NoProfileReviewsLabel();
+              }
 
               final stats = snapshot.data;
               final statLabels = <String>[];
@@ -506,14 +511,7 @@ class _IdentityCard extends StatelessWidget {
               }
 
               if (statLabels.isEmpty) {
-                return const Text(
-                  'Belum ada ulasan',
-                  style: TextStyle(
-                    color: AppColors.greenDark,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                );
+                return const _NoProfileReviewsLabel();
               }
               return Wrap(
                 spacing: 20,
@@ -526,6 +524,20 @@ class _IdentityCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NoProfileReviewsLabel extends StatelessWidget {
+  const _NoProfileReviewsLabel();
+
+  @override
+  Widget build(BuildContext context) => const Text(
+        'Belum ada ulasan',
+        style: TextStyle(
+          color: AppColors.greenDark,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      );
 }
 
 class _ProfileStats {
