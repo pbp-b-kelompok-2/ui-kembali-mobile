@@ -41,24 +41,28 @@ class ProfileApi {
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
-  /// `GET /api/profile/` returns the signed-in user's profile.
+  /// `GET /api/v1/auth/profile/` returns the signed-in user's profile.
   Future<UserProfile> fetchProfile() async {
     final json = await _get(_uri('/api/v1/auth/profile/'));
     return UserProfile.fromJson(json);
   }
 
-  /// `PATCH /api/profile/edit/` updates fields allowed by ProfileEditSerializer.
+  /// `PATCH /api/v1/auth/profile/edit/` updates fields allowed by ProfileEditSerializer.
   Future<UserProfile> editProfile({
     String? namaPanggilan,
     String? noHp,
     String? titikFavorit,
     String? bio,
+    Uint8List? pfpBytes,
+    String? pfpFilename,
   }) => _saveProfile(
     path: '/api/v1/auth/profile/edit/',
     namaPanggilan: namaPanggilan,
     noHp: noHp,
     titikFavorit: titikFavorit,
     bio: bio,
+    pfpBytes: pfpBytes,
+    pfpFilename: pfpFilename,
   );
 
   /// `PATCH /api/profile/fill/` completes an incomplete SSO profile.

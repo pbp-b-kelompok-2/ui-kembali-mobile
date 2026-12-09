@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:json_annotation/json_annotation.dart';
 
 part 'user_profile.g.dart';
@@ -13,7 +11,7 @@ class UserProfile {
     this.peran,
     required this.faculty,
 
-    this.pfp,
+    this.pfpUrl,
     required this.noHp,
     required this.angkatan,
     required this.namaPanggilan,
@@ -30,8 +28,8 @@ class UserProfile {
   @JsonKey(includeToJson: false)
   final String faculty;
   
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  final File? pfp;
+  @JsonKey(includeToJson: false)
+  final String? pfpUrl;
   final String noHp;
   
   @JsonKey(includeToJson: false)
