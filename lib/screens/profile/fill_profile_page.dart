@@ -20,6 +20,7 @@ class FillProfilePage extends StatefulWidget {
 }
 
 class _FillProfilePageState extends State<FillProfilePage> {
+  final _profileFormKey = GlobalKey<FormState>();
   final _nickname = TextEditingController();
   final _phone = TextEditingController();
   final _meetingPoint = TextEditingController();
@@ -194,10 +195,6 @@ class _FillProfilePageState extends State<FillProfilePage> {
                     const SizedBox(height: 8),
                     _ReadOnlyField(value: _profile?.nama ?? '—'),
                     const SizedBox(height: 24),
-                    const _ProfileLabel('Nama panggilan'),
-                    const SizedBox(height: 8),
-                    _EditableField(controller: _nickname),
-                    const SizedBox(height: 24),
                     const _ProfileLabel('Program studi'),
                     const SizedBox(height: 8),
                     _ReadOnlyField(value: _profile?.faculty ?? '—'),
@@ -206,42 +203,67 @@ class _FillProfilePageState extends State<FillProfilePage> {
                     const SizedBox(height: 8),
                     _ReadOnlyField(value: _profile?.angkatan ?? '—'),
                     const SizedBox(height: 24),
-                    const _ProfileLabel('Nomor WhatsApp'),
-                    const SizedBox(height: 8),
-                    _EditableField(
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Nomor hanya terlihat setelah transaksi disetujui.',
-                      style: TextStyle(color: AppColors.inkSoft, fontSize: 11),
-                    ),
-                    const SizedBox(height: 20),
-                    const _ProfileLabel('Titik temu favorit'),
-                    const SizedBox(height: 8),
-                    _EditableField(controller: _meetingPoint),
-                    const SizedBox(height: 20),
-                    const _ProfileLabel('Bio'),
-                    const SizedBox(height: 8),
-                    _BioField(controller: _bio),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.yellow,
-                        foregroundColor: AppColors.ink,
-                        minimumSize: const Size.fromHeight(48),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      onPressed: _isSavingProfile ? null : _saveProfile,
-                      child: Text(
-                        _isSavingProfile ? 'Menyimpan...' : 'Lengkapi profil',
+                    Form(
+                      key: _profileFormKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _ProfileLabel('Nama panggilan'),
+                          const SizedBox(height: 8),
+                          _EditableField(
+                            controller: _nickname,
+                            validator: (value) => value == null || value.trim().isEmpty || !RegExp(r"^(?=(?:.*[A-Za-z]){3})[A-Za-z]+(?: [A-Za-z]+)*$").hasMatch(value.trim())
+                                ? 'Nama panggilan wajib diisi.'
+                                : null,
+                          ),
+                          const SizedBox(height: 24),
+                          const _ProfileLabel('Nomor WhatsApp'),
+                          const SizedBox(height: 8),
+                          _EditableField(
+                            controller: _phone,
+                            keyboardType: TextInputType.phone,
+                            validator: (value) => value == null || !RegExp(r'^(\+62|62|0)8[0-9]{8,12}$').hasMatch(value)
+                                ? 'Format No Hp tidak sesuai' : null,
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Nomor hanya terlihat setelah transaksi disetujui.',
+                            style: TextStyle(color: AppColors.inkSoft, fontSize: 11),
+                          ),
+                          const SizedBox(height: 20),
+                          const _ProfileLabel('Titik temu favorit'),
+                          const SizedBox(height: 8),
+                          _EditableField(controller: _meetingPoint),
+                          const SizedBox(height: 20),
+                          const _ProfileLabel('Bio'),
+                          const SizedBox(height: 8),
+                          _BioField(controller: _bio),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.yellow,
+                              foregroundColor: AppColors.ink,
+                              minimumSize: const Size.fromHeight(48),
+                              textStyle: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            onPressed: _isSavingProfile
+                                ? null
+                                : () {
+                                    if (_profileFormKey.currentState!.validate()) {
+                                      _saveProfile();
+                                    }
+                                  },
+                            child: Text(
+                              _isSavingProfile ? 'Menyimpan...' : 'Lengkapi profil',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -316,19 +338,23 @@ class _ReadOnlyField extends StatelessWidget {
 }
 
 class _EditableField extends StatelessWidget {
-  const _EditableField({required this.controller, this.keyboardType});
+  const _EditableField({required this.controller, this.keyboardType, this.validator});
 
   final TextEditingController controller;
   final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
 
   @override
   Widget build(BuildContext context) => _FieldContainer(
-        child: TextField(
+        child: TextFormField(
           controller: controller,
           keyboardType: keyboardType,
+          validator: validator,
           style: const TextStyle(color: AppColors.inkSoft, fontSize: 14),
           decoration: const InputDecoration(
             border: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
             isDense: true,
             contentPadding: EdgeInsets.zero,
           ),
@@ -372,7 +398,7 @@ class _BioField extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 10),
-            TextField(
+            TextFormField(
               controller: controller,
               minLines: 2,
               maxLines: 3,
