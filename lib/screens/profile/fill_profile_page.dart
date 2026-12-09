@@ -30,7 +30,7 @@ class _FillProfilePageState extends State<FillProfilePage> {
   final _meetingPoint = TextEditingController();
   final _bio = TextEditingController();
   UserProfile? _profile;
-  late Future<UserProfile> _profileFuture;
+  late Future<UserProfile?> _profileFuture;
   String? _loadedToken;
   bool _isSavingProfile = false;
   Uint8List? _pfpBytes;
@@ -177,7 +177,7 @@ class _FillProfilePageState extends State<FillProfilePage> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _refreshProfile,
-                child: FutureBuilder<UserProfile>(
+                child: FutureBuilder<UserProfile?>(
                   future: _profileFuture,
                   builder: (context, snapshot) {
                     final profile = snapshot.data ?? _profile;
