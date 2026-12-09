@@ -12,6 +12,7 @@ Prasyarat: Flutter 3.50 atau lebih baru.
 
 ```bash
 flutter pub get
+dart run build_runner build --delete-conflicting-outputs
 flutter run                                   # memakai web service PWS
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000   # server Django lokal (emulator Android)
 flutter test
@@ -89,9 +90,9 @@ Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada 
 
 #### AI Disclosure
 
-- **Tool:** Claude Code (Anthropic).
+- **Tool:** Codex GPT-6-Luna.
 - **Penggunaan:** membantu menyusun alur autentikasi SSO berbasis PKCE, service profil, layar profil dan pengisian profil, serta pengujian berbasis `MockClient`.
-- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang.
+- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang. Penggunaan tools dan disesuaikan dengan Tutorial 7 - 10 (Form/Validator, 
 
 ### Modul 2 — Posting & Katalog Barang
 
