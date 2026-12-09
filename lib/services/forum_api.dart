@@ -50,6 +50,16 @@ class ForumApi {
         .toList();
   }
 
+  Future<List<ForumPost>> fetchSavedPosts({String search = ''}) async {
+    final query = <String, String>{
+      if (search.trim().isNotEmpty) 'search': search.trim(),
+    };
+    final data = await _get(_uri('/api/forum/posts/saved/', query));
+    return _asList(data)
+        .map((item) => ForumPost.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<ForumPost> fetchPost(int id) async {
     final data = await _get(_uri('/api/forum/posts/$id/'));
     return ForumPost.fromJson(data);
