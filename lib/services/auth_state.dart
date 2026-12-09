@@ -12,11 +12,18 @@ class AuthState extends ChangeNotifier {
 
   final AuthApi _api;
   String? _token;
+  bool? _isProfileComplete;
   bool _isBusy = false;
 
   String? get token => _token;
   bool get isAuthenticated => _token != null;
+  bool? get isProfileComplete => _isProfileComplete;
   bool get isBusy => _isBusy;
+
+  void setProfileComplete(bool? value) {
+    _isProfileComplete = value;
+    notifyListeners();
+  }
 
   Future<void> signIn() async {
     if (_isBusy) return;
@@ -38,6 +45,7 @@ class AuthState extends ChangeNotifier {
       await _api.logout(token: currentToken);
     } finally {
       _token = null;
+      _isProfileComplete = null;
       notifyListeners();
     }
   }
