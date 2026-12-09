@@ -129,7 +129,7 @@ Endpoint berikut dibangun dengan Django REST Framework pada repository web UIKem
 
 ### Endpoint Django REST Framework (modul Forum)
 
-API Forum berada pada prefix `/api/forum/`. Operasi baca bersifat publik; operasi tulis memerlukan autentikasi session Django. Backend Forum tersedia pada source web branch `feat/dimas`; API perlu digabung dan dipasang di server sebelum dipakai aplikasi mobile.
+API Forum berada pada prefix `/api/forum/`. Operasi baca bersifat publik; operasi tulis memerlukan autentikasi session Django. Endpoint DRF Forum sudah ditambahkan pada source web checkout, tetapi perubahan backend tersebut perlu ikut dirilis ke server agar aplikasi mobile dapat memakainya.
 
 | Method | Endpoint | Kegunaan | Akses |
 |---|---|---|---|

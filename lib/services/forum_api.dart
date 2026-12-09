@@ -86,6 +86,44 @@ class ForumApi {
         .toList();
   }
 
+  Future<ForumComment> createComment({
+    required int postId,
+    required String content,
+    int? parentId,
+  }) async {
+    try {
+      final response = await _client.post(
+        _uri('/api/forum/comments/'),
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'post': postId,
+          'content': content,
+          if (parentId != null) 'parent': parentId,
+        }),
+      );
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw const ForumApiException(
+          'Silakan masuk terlebih dahulu untuk mengirim komentar.',
+        );
+      }
+      if (response.statusCode != 201) {
+        throw ForumApiException('Komentar gagal dikirim (HTTP ${response.statusCode}).');
+      }
+      return ForumComment.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    } on ForumApiException {
+      rethrow;
+    } on FormatException {
+      throw const ForumApiException('Respons server bukan JSON yang valid.');
+    } catch (_) {
+      throw const ForumApiException('Tidak bisa terhubung ke server Forum.');
+    }
+  }
+
   List<dynamic> _asList(dynamic data) {
     if (data is List<dynamic>) return data;
     if (data is Map<String, dynamic> && data['results'] is List<dynamic>) {
