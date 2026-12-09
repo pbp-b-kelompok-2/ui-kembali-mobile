@@ -92,7 +92,7 @@ Pembagian modul mobile ini mengacu pada pembagian tanggung jawab dan fitur pada 
 
 - **Tool:** Codex GPT-6-Luna.
 - **Penggunaan:** membantu menyusun alur autentikasi SSO berbasis PKCE, service profil, layar profil dan pengisian profil, serta pengujian berbasis `MockClient`.
-- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini, kemudian ditinjau oleh pengembang. Penggunaan tools dan disesuaikan dengan Tutorial 7 - 10 (Form/Validator, 
+- **Perbaikan manual:** implementasi disesuaikan dengan endpoint backend UIKembali dan pola Flutter pada repository ini (mengikuti Tutorial 7–10: `Form`/`validator`, Provider, dan pemisahan service API), kemudian ditinjau oleh pengembang.
 
 ### Modul 2 — Posting & Katalog Barang
 
