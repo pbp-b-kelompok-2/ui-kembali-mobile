@@ -293,7 +293,12 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   void _openDetail(Transaction row) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ItemDetailPage(item: row.item, api: _api),
+        builder: (_) => ItemDetailPage(
+          item: row.item,
+          api: _api,
+          chatApi: _chatApi,
+          reviewApi: widget.reviewApi,
+        ),
       ),
     );
   }
